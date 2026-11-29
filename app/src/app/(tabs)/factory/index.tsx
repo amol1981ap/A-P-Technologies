@@ -102,7 +102,7 @@ export default function FactoryHome() {
       {isOwner ? <Button label="Purchase orders" variant="secondary" onPress={() => router.push('/factory/purchases')} /> : null}
 
       <Label style={styles.section}>Quality</Label>
-      <Button label="Batch tests" variant="secondary" onPress={() => router.push('/factory/tests')} />
+      <Button label="Quality: batch tests & certificates" variant="secondary" onPress={() => router.push('/factory/tests')} />
       <Body muted size={12} style={{ textAlign: 'center' }}>Alert when under {RAW_ALERT_DAYS} days left at the last two weeks’ usage.</Body>
     </Screen>
   );

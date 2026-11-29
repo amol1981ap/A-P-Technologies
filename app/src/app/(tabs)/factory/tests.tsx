@@ -5,14 +5,34 @@ import { Body, Button, Card, ChipPicker, Empty, ErrorText, Field, Label, Loading
 import { Spacing } from '@/constants/theme';
 import { addDaysIso, formatDate } from '@/lib/calc';
 import { useProductionEntries } from '@/lib/ops-queries';
+import { BigNumber, Chip } from '@/components/ui';
 import { blankToNull } from '@/lib/queries';
 import { COMMON_PROPERTIES, useBatchTests, useSaveBatchTest } from '@/lib/tests-queries';
 
 export default function TestsScreen() {
   const { data, isLoading, error } = useBatchTests();
   const [adding, setAdding] = useState(false);
+  const [since] = useState(() => addDaysIso(-120));
+  const prod = useProductionEntries(since);
+  const batches = [...new Set((prod.data ?? []).map((e) => e.batch_no))];
+  const tested = new Set((data ?? []).map((t) => t.test.batch_no));
+  const untested = batches.filter((b) => !tested.has(b));
+  const good = (prod.data ?? []).reduce((s, e) => s + e.good_m, 0);
+  const scrap = (prod.data ?? []).reduce((s, e) => s + e.scrap_m, 0);
+  const scrapPct = good + scrap > 0 ? (scrap / (good + scrap)) * 100 : 0;
   return (
     <Screen nested>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Card style={{ flexGrow: 1, flexBasis: 100, gap: 4 }}>
+          <Body muted size={13}>Batches tested</Body>
+          <BigNumber>{batches.length - untested.length} / {batches.length}</BigNumber>
+        </Card>
+        <Card style={{ flexGrow: 1, flexBasis: 100, gap: 4 }}>
+          <Body muted size={13}>Scrap, last 120 days</Body>
+          <BigNumber tone={scrapPct > 3 ? 'attention' : undefined}>{scrapPct.toFixed(1)}%</BigNumber>
+        </Card>
+      </View>
+      {untested.length > 0 ? <Chip tone="attention">{`Not tested yet: ${untested.join(', ')}`}</Chip> : null}
       <Notice>Record the results from your lab report or in-house test. They print on the test certificate for every despatch that contains the batch.</Notice>
       {isLoading ? <Loading /> : null}
       <ErrorText>{error?.message}</ErrorText>

@@ -22,7 +22,7 @@ export default function FactoryLayout() {
       <Stack.Screen name="receive" options={{ title: 'Receive material' }} />
       <Stack.Screen name="purchases" options={{ title: 'Purchase orders' }} />
       <Stack.Screen name="po" options={{ title: 'Purchase order' }} />
-      <Stack.Screen name="tests" options={{ title: 'Batch tests' }} />
+      <Stack.Screen name="tests" options={{ title: 'Quality' }} />
     </Stack>
   );
 }
