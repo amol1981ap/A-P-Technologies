@@ -14,7 +14,7 @@ Track it in the app: Leads > Funnel shows enquiry, contacted, quoted, ordered. L
 **WhatsApp, day 0:** "Hello [name], this is Amol from A P Technologies, Kolhapur. We make GFRP rebars for drains, culverts and crash barriers. The MoRTH circular of 30 Aug 2022 and IRC:137 allow them for these structures. I am sharing the documents. Which drain or culvert works do you have coming up? Website: [link]"
 **Day 3:** "Hello [name], a site photo of GFRP in a highway drain at Gokak. Sizes 8 to 24 mm, coils up to 100 m. Can I send you a quote for your next project?"
 **Day 7:** "Hello [name], the weight table and sizes are on our website. Happy to send test reports your consultant needs."
-**Day 12:** "Hello [name], last note from me. If a project comes up, WhatsApp me on 81808 21364 and I will send a quote the same day."
+**Day 12:** "Hello [name], last note from me. If a project comes up, WhatsApp me on 99218 54199 and I will send a quote the same day."
 **Email subject:** "GFRP rebars for drains and culverts: documents for your consultant"
 
 ## Where real contacts come from (allowed sources)

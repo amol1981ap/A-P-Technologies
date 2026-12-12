@@ -15,6 +15,7 @@ import qrcode, cv2, numpy as np
 ap = argparse.ArgumentParser()
 ap.add_argument('--name', required=True); ap.add_argument('--title', required=True)
 ap.add_argument('--phone', required=True); ap.add_argument('--email', required=True, nargs='+', help='one or two email addresses')
+ap.add_argument('--whatsapp', help='a separate WhatsApp number; then the card shows CALL and WHATSAPP lines')
 ap.add_argument('--region', default='GFRP Rebars', help='text after A P Technologies on the front, e.g. "Konkan & Goa"')
 ap.add_argument('--url', required=True); ap.add_argument('--out', required=True)
 a = ap.parse_args()
@@ -51,8 +52,15 @@ d.text((L, mm(10.5)), a.name, font=font('serif', nm), fill=DARK)
 d.text((L, mm(20)), a.title.upper(), font=font('s', 7.5), fill=(150,115,30))
 d.text((L, mm(24.4)), 'A P Technologies  |  ' + a.region, font=font('r', 8), fill=DARK)
 y = mm(31.5)
-d.text((L, y), 'CALL / WHATSAPP', font=font('s', 5.5), fill=GREY); y += mm(2.7)
-d.text((L, y), a.phone, font=font('s', 8.5), fill=DARK); y += mm(5.0)
+if a.whatsapp:
+    # Two short lines: grey label, number beside it.
+    for label, num in (('CALL', a.phone), ('WHATSAPP', a.whatsapp)):
+        d.text((L, y + mm(0.8)), label, font=font('s', 5.5), fill=GREY)
+        d.text((L + mm(13), y), num, font=font('s', 8.5), fill=DARK); y += mm(4.2)
+    y += mm(0.8)
+else:
+    d.text((L, y), 'CALL / WHATSAPP', font=font('s', 5.5), fill=GREY); y += mm(2.7)
+    d.text((L, y), a.phone, font=font('s', 8.5), fill=DARK); y += mm(5.0)
 d.text((L, y), 'EMAIL' if len(a.email) == 1 else 'EMAIL', font=font('s', 5.5), fill=GREY); y += mm(2.7)
 for e in a.email:
     d.text((L, y), e, font=font('s', 8.5 if len(a.email) == 1 else 8), fill=DARK); y += mm(4.2)

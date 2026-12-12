@@ -1,7 +1,7 @@
 # A P Technologies: social media kit (GFRP rebars)
 
 Website: https://ap-technologies-henna.vercel.app
-WhatsApp: +91 81808 21364  |  Email: support@aptechno.biz  |  Works: A/p. Mangaon, Tal. Hatkanangale, Dist. Kolhapur 416118
+Call: +91 81808 21364  |  WhatsApp: +91 99218 54199  |  Email: support@aptechno.biz  |  Works: A/p. Mangaon, Tal. Hatkanangale, Dist. Kolhapur 416118
 
 IMPORTANT: this web address is Vercel's free address. Buy a domain (for example aptechno.biz, since your email already uses it) BEFORE printing QR codes, brochures or vehicle stickers. A printed QR code cannot be changed later.
 
@@ -43,7 +43,7 @@ A P Technologies manufactures and supplies ribbed and sand-coated GFRP rebars fo
 #GFRP #GFRPRebar #FRPRebar #NonCorrosive #Infrastructure #HighwayConstruction #Drainage #Culvert #Sewage #CoastalProtection #Kolhapur #Karnataka #Maharashtra #MakeInIndia #NHAI #Construction
 
 ## 4. Ready posts (images in docs/social/)
-1. post-1-never-rusts.jpg: "Reinforcement that never rusts. GFRP rebars for drains, culverts, crash barriers and coastal work. Made in Kolhapur. Quote on WhatsApp +91 81808 21364. Link in bio."
+1. post-1-never-rusts.jpg: "Reinforcement that never rusts. GFRP rebars for drains, culverts, crash barriers and coastal work. Made in Kolhapur. Quote on WhatsApp +91 99218 54199. Link in bio."
 2. post-2-factory-coils.jpg: "Coils of 50 to 100 m, made to order. Straight rods, cut lengths, coils, mesh and bent stirrups to your bar schedule. Ask us for sizes and weights."
 3. post-3-drains.jpg: "RCC gutters and drains without corrosion. GFRP rebar is light to carry and quick to fix on site. Tell us your project and quantity."
 4. post-4-flooring.jpg: "Industrial and trimix flooring. Non-conductive, non-magnetic reinforcement for floors, warehouses and plants. WhatsApp us for a quote."
