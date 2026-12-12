@@ -82,7 +82,7 @@ function Member({ member: m, isMe, open, onToggle }: { member: Profile; isMe: bo
             onChange={(role) => run({ action: 'update', user_id: m.id, role }, 'Role updated.')}
           />
           <Toggle label="Can sign in" value={m.active} onChange={(active) => run({ action: 'update', user_id: m.id, active }, active ? 'Access on.' : 'Access off.')} />
-          <Field label="New password" value={password} onChangeText={setPassword} secure autoCapitalize="none" hint="At least 8 characters. Tell them in person." />
+          <Field label="New password" value={password} onChangeText={setPassword} secure autoCapitalize="none" autoComplete="new-password" hint="At least 8 characters. Tell them in person." />
           <Button
             label="Reset password"
             variant="secondary"
@@ -122,11 +122,11 @@ function NewMember({ onDone }: { onDone: () => void }) {
   return (
     <Card style={{ gap: Spacing.three }}>
       <Body weight="semibold" size={16}>New team member</Body>
-      <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" />
-      <Field label="Mobile number (used to sign in)" value={login} onChangeText={setLogin} keyboard="phone-pad" autoCapitalize="none" />
+      <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="off" />
+      <Field label="Mobile number (used to sign in)" value={login} onChangeText={setLogin} keyboard="phone-pad" autoCapitalize="none" autoComplete="tel" placeholder="10-digit mobile, e.g. 9921128325" />
       <Segmented label="Role" options={STAFF_ROLES} value={role} onChange={setRole} />
       <Body muted size={13}>{ROLE_HELP[role]}</Body>
-      <Field label="Starting password" value={password} onChangeText={setPassword} secure autoCapitalize="none" hint="At least 8 characters." />
+      <Field label="Starting password" value={password} onChangeText={setPassword} secure autoCapitalize="none" autoComplete="new-password" hint="At least 8 characters. Pick a new one for them, not your own." />
       <ErrorText>{msg}</ErrorText>
       <Button label="Add member" onPress={submit} busy={act.isPending} />
       <Button label="Cancel" variant="secondary" onPress={onDone} />

@@ -226,6 +226,7 @@ export function Field({
   editable = true,
   autoCapitalize = 'sentences',
   hint,
+  autoComplete,
 }: {
   label: string;
   value: string;
@@ -237,6 +238,8 @@ export function Field({
   editable?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   hint?: string;
+  /** Browser/phone autofill hint, e.g. 'new-password' so a saved login is not filled in. */
+  autoComplete?: 'off' | 'tel' | 'new-password' | 'name';
 }) {
   const c = useTheme();
   return (
@@ -254,6 +257,7 @@ export function Field({
         editable={editable}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
+        autoComplete={autoComplete}
         style={[
           styles.input,
           { backgroundColor: editable ? c.background : c.neutralSoft, borderColor: c.line, color: c.text },
