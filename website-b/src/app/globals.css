@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* LIGHT MODE (Architectural Concrete & Engineering Monograph) */
+  --brand-graphite: #F8F9FA; /* Architectural light gray base canvas */
+  --brand-steel: #FFFFFF; /* Pure crisp white structural plates */
+  --brand-steel-hover: #F1F3F5;
+  --brand-offwhite: #0A0D12; /* Deep carbon ink typography */
+  --brand-gray: #475569; /* Slate 600 for high-contrast secondary text */
+  --brand-gray-muted: #64748B; /* Slate 500 for technical labels */
+  --brand-green: #15803D; /* High-contrast engineered emerald for GFRP */
+  --brand-green-glow: rgba(21, 128, 61, 0.2);
+  --brand-amber: #C2410C; /* Burned carbon copper for CFRP */
+  
+  --brand-border: rgba(10, 13, 18, 0.08); 
+  --brand-border-strong: rgba(10, 13, 18, 0.18);
+  --brand-border-subtle: rgba(10, 13, 18, 0.04);
+  --brand-subtle-bg: rgba(10, 13, 18, 0.03);
+  --brand-subtle-hover: rgba(10, 13, 18, 0.06);
+
+  --grid-line-color: rgba(10, 13, 18, 0.04);
+  --tech-line-color: rgba(10, 13, 18, 0.12);
+  --nav-bg: rgba(248, 249, 250, 0.88);
+  --spotlight-color: rgba(21, 128, 61, 0.06);
+}
+
+html.dark {
+  /* DARK MODE (Obsidian Carbon & Aerospace Composite Tech) */
+  --brand-graphite: #08090B; /* Deep obsidian carbon base */
+  --brand-steel: #111418; /* Rich aerospace slate for cards & sections */
+  --brand-steel-hover: #171B20;
+  --brand-offwhite: #F4F6F9; /* Crisp titanium white text */
+  --brand-gray: #94A3B8; /* Slate 400 for technical body */
+  --brand-gray-muted: #64748B; /* Slate 500 for technical mono */
+  --brand-green: #C4E834; /* Luminous laser composite lime for GFRP */
+  --brand-green-glow: rgba(196, 232, 52, 0.25);
+  --brand-amber: #F59E0B; /* Muted industrial amber for CFRP */
+  
+  --brand-border: rgba(244, 246, 249, 0.08);
+  --brand-border-strong: rgba(244, 246, 249, 0.16);
+  --brand-border-subtle: rgba(244, 246, 249, 0.03);
+  --brand-subtle-bg: rgba(244, 246, 249, 0.03);
+  --brand-subtle-hover: rgba(244, 246, 249, 0.06);
+
+  --grid-line-color: rgba(244, 246, 249, 0.03);
+  --tech-line-color: rgba(244, 246, 249, 0.1);
+  --nav-bg: rgba(8, 9, 11, 0.88);
+  --spotlight-color: rgba(196, 232, 52, 0.08);
+}
+
+@theme {
+  --color-brand-graphite: var(--brand-graphite);
+  --color-brand-steel: var(--brand-steel);
+  --color-brand-steel-hover: var(--brand-steel-hover);
+  --color-brand-offwhite: var(--brand-offwhite);
+  --color-brand-gray: var(--brand-gray);
+  --color-brand-gray-muted: var(--brand-gray-muted);
+  --color-brand-green: var(--brand-green);
+  --color-brand-green-glow: var(--brand-green-glow);
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-border: var(--brand-border);
+  --color-brand-border-strong: var(--brand-border-strong);
+  --color-brand-border-subtle: var(--brand-border-subtle);
+  --color-brand-subtle: var(--brand-subtle-bg);
+  --color-brand-subtle-hover: var(--brand-subtle-hover);
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  background-color: var(--brand-graphite);
+  color: var(--brand-offwhite);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Engineering Grid Background */
+.bg-grid {
+  background-size: 64px 64px;
+  background-image: linear-gradient(to right, var(--grid-line-color) 1px, transparent 1px),
+                    linear-gradient(to bottom, var(--grid-line-color) 1px, transparent 1px);
+}
+
+/* Dense Micro-Grid for Technical Diagrams */
+.bg-grid-dense {
+  background-size: 24px 24px;
+  background-image: linear-gradient(to right, var(--grid-line-color) 1px, transparent 1px),
+                    linear-gradient(to bottom, var(--grid-line-color) 1px, transparent 1px);
+}
+
+/* Utility for technical lines */
+.tech-line {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(0,0,0,0) 0%, var(--tech-line-color) 50%, rgba(0,0,0,0) 100%);
+}
+
+html.dark .tech-line {
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, var(--tech-line-color) 50%, rgba(255,255,255,0) 100%);
+}
+
+/* Subtle Laser Scanline Animation */
+@keyframes laser-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(1000%);
+    opacity: 0;
+  }
+}
+
+.animate-laser-scan {
+  animation: laser-sweep 8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Subtle Status Pulse */
+@keyframes pulse-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}
+
+.animate-status-pulse {
+  animation: pulse-dot 2.5s ease-in-out infinite;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--brand-graphite);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--brand-border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-green);
+}
