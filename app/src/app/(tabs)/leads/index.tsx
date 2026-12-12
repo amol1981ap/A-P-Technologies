@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { followUpState } from '@/lib/followups';
 import { LEAD_SOURCE_LABEL, QUOTE_STATUS_LABEL, useLeads, useQuotes, type QuoteListItem } from '@/lib/sales-queries';
 
 type View_ = 'leads' | 'board' | 'quotes' | 'growth' | 'funnel';
+const VIEWS: View_[] = ['leads', 'board', 'quotes', 'growth', 'funnel'];
 type Filter = 'open' | LeadScore | 'closed';
 
 const SCORE_TONE: Record<LeadScore, Tone> = { hot: 'attention', warm: 'calm', cold: 'neutral' };
@@ -22,7 +23,10 @@ const SCORE_LABEL: Record<LeadScore, string> = { hot: 'Hot', warm: 'Warm', cold:
 
 export default function LeadsHome() {
   const c = useTheme();
-  const [view, setView] = useState<View_>('leads');
+  // The view lives in the address (?view=board) so the sidebar on a computer can open it directly.
+  const params = useLocalSearchParams<{ view?: string }>();
+  const view: View_ = VIEWS.includes(params.view as View_) ? (params.view as View_) : 'leads';
+  const setView = (v: View_) => router.setParams({ view: v });
   return (
     <Screen>
       <Header

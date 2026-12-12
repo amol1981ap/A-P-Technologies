@@ -1,0 +1,87 @@
+/**
+ * The left sidebar on a computer: every part of the business, grouped, so any page is one
+ * click away. Phones keep the tab bar. Each item lists who can see it.
+ */
+import type { AppRole } from '@/lib/database.types';
+
+export type NavItem = {
+  label: string;
+  path: string;
+  /** Extra query, e.g. { view: 'board' } for the Leads board. */
+  params?: Record<string, string>;
+  roles: AppRole[];
+  /** Other pages that should light up this item (detail pages). */
+  also?: string[];
+  badge?: 'calls' | 'recovery';
+};
+export type NavGroup = { label: string; items: NavItem[] };
+
+const ALL: AppRole[] = ['owner', 'sales', 'despatch', 'factory'];
+const SALES: AppRole[] = ['owner', 'sales'];
+const OWNER: AppRole[] = ['owner'];
+
+export const NAV: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Today', path: '/', roles: ALL }],
+  },
+  {
+    label: 'Sales',
+    items: [
+      { label: 'Leads', path: '/leads', params: { view: 'leads' }, roles: SALES, also: ['/leads/lead'], badge: 'calls' },
+      { label: 'Board', path: '/leads', params: { view: 'board' }, roles: SALES },
+      { label: 'Quotes', path: '/leads', params: { view: 'quotes' }, roles: SALES, also: ['/leads/quote'] },
+      { label: 'Prospects', path: '/leads/prospects', roles: SALES },
+      { label: 'Funnel', path: '/leads', params: { view: 'funnel' }, roles: SALES },
+      { label: 'Growth', path: '/leads', params: { view: 'growth' }, roles: SALES },
+      { label: 'Steel vs GFRP', path: '/leads/calculator', roles: SALES },
+    ],
+  },
+  {
+    label: 'Orders',
+    items: [{ label: 'Orders & despatch', path: '/orders', roles: ['owner', 'sales', 'despatch'], also: ['/orders/order', '/orders/despatch'] }],
+  },
+  {
+    label: 'Factory',
+    items: [
+      { label: 'Stock & factory', path: '/factory', roles: ['owner', 'factory'] },
+      { label: 'Today’s production', path: '/factory/production', roles: ['owner', 'factory'] },
+      { label: 'Receive material', path: '/factory/receive', roles: ['owner', 'factory'] },
+      { label: 'Purchase orders', path: '/factory/purchases', roles: OWNER, also: ['/factory/po'] },
+      { label: 'Quality', path: '/factory/tests', roles: ['owner', 'factory'] },
+    ],
+  },
+  {
+    label: 'Money',
+    items: [
+      { label: 'Receivables', path: '/money', roles: OWNER, also: ['/money/invoice', '/money/new-invoice'], badge: 'recovery' },
+      { label: 'GST sheet', path: '/money/gst', roles: OWNER },
+    ],
+  },
+  {
+    label: 'Team',
+    items: [
+      { label: 'Day reports', path: '/more/day-reports', roles: OWNER },
+      { label: 'Day report', path: '/more/day-report', roles: ['sales'] },
+      { label: 'Tasks', path: '/more/tasks', roles: ALL, also: ['/more/task'] },
+      { label: 'Team', path: '/more/team', roles: OWNER },
+    ],
+  },
+  {
+    label: 'Setup',
+    items: [
+      { label: 'Products & rates', path: '/more/products', roles: ALL },
+      { label: 'Parties', path: '/more/parties', roles: ['owner', 'sales', 'despatch'], also: ['/more/party'] },
+      { label: 'Company details', path: '/more/company', roles: ALL },
+      { label: 'Change password', path: '/more/password', roles: ALL },
+    ],
+  },
+];
+
+export function navFor(role: AppRole | null): NavGroup[] {
+  if (!role) return [];
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter((g) => g.items.length > 0);
+}
+
+/** Screens at least this wide get the sidebar. */
+export const SIDEBAR_MIN_WIDTH = 1000;

@@ -1,6 +1,8 @@
 import { Tabs, TabList, TabTrigger, TabSlot, TabTriggerSlotProps, TabListProps } from 'expo-router/ui';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Sidebar } from '@/components/sidebar';
+import { SIDEBAR_MIN_WIDTH } from '@/constants/nav';
 import { tabsFor } from '@/constants/tabs';
 import { FontFamily, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -8,20 +10,39 @@ import { useAuth } from '@/lib/auth';
 
 export default function AppTabs() {
   const { role } = useAuth();
+  // On a computer every section sits in a sidebar on the left; on a phone, tabs along the top.
+  const wide = useWindowDimensions().width >= SIDEBAR_MIN_WIDTH;
+  const triggers = tabsFor(role).map((t) => (
+    <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
+      <TabButton>{t.label}</TabButton>
+    </TabTrigger>
+  ));
+  if (wide) {
+    return (
+      <Tabs>
+        {/* The tab list still defines the sections; the sidebar does the navigating. */}
+        <TabList asChild>
+          <HiddenTabList>{triggers}</HiddenTabList>
+        </TabList>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <Sidebar />
+          <TabSlot style={{ flex: 1 }} />
+        </View>
+      </Tabs>
+    );
+  }
   return (
     <Tabs>
       <TabList asChild>
-        <CustomTabList>
-          {tabsFor(role).map((t) => (
-            <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
-              <TabButton>{t.label}</TabButton>
-            </TabTrigger>
-          ))}
-        </CustomTabList>
+        <CustomTabList>{triggers}</CustomTabList>
       </TabList>
       <TabSlot style={{ flex: 1 }} />
     </Tabs>
   );
+}
+
+function HiddenTabList(props: TabListProps) {
+  return <View {...props} style={{ display: 'none' }} />;
 }
 
 export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
