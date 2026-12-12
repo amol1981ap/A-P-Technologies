@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BigNumber, Body, Button, Card, Chip, Empty, Header, Label, Loading, Row, Screen, type Tone } from '@/components/ui';
@@ -12,17 +12,30 @@ import { useDespatches, useFinishedStock, useOrders, useProductionEntries, useRa
 import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
 import { useCalling } from '@/components/calling';
 import { MyTasks } from '@/components/my-tasks';
-import { SALES } from '@/constants/sales';
+import { MAIN_STAGES, SALES, STAGE_LABEL, formatDay, monthStart, salesDay, weekStart } from '@/constants/sales';
 import { callQueue, useCollectedToday, useMyCallsToday } from '@/lib/calling';
+import { missedFollowUps, useCollectedSince, useDayReports, useTeamResults, useWonSince } from '@/lib/team-queries';
 import { useProspects } from '@/lib/growth-queries';
 import { taskState, useTasks } from '@/lib/tasks-queries';
-import { reminderDue } from '@/lib/ledger';
+import { ageing, reminderDue } from '@/lib/ledger';
 import { useInvoices, useUninvoiced } from '@/lib/money-queries';
-import { useLeads, useQuotes } from '@/lib/sales-queries';
+import { LEAD_SOURCE_LABEL, useLeads, useQuotes } from '@/lib/sales-queries';
 
 function todayLabel() {
   return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+
+/** "25 min", "3 h", "2 days" since a timestamp. */
+function since(iso: string, now: number) {
+  const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? '' : 's'}`;
+}
+
+const money = (n: number) => formatInr(n).replace(/\.00$/, '');
 
 function greeting() {
   const h = new Date().getHours();
@@ -130,6 +143,12 @@ function SalesToday({ firstName }: { firstName: string }) {
   const calling = useCalling();
   const myCalls = useMyCallsToday(profile?.id);
   const collected = useCollectedToday(isOwner);
+  // The clock, refreshed every minute, so "not called for 30 min" alerts appear on time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
 
   const view = useMemo(() => {
     const ls = leads.data ?? [];
@@ -178,6 +197,19 @@ function SalesToday({ firstName }: { firstName: string }) {
       });
     }
     if (isOwner) {
+      const minutes = SALES.uncalledLeadMinutes * 60000;
+      for (const l of ls.filter((x) => x.status === 'new' && !x.last_called_at && now - Date.parse(x.created_at) >= minutes)) {
+        const who = team.data?.find((p) => p.id === l.assigned_to)?.full_name.split(' ')[0];
+        needs.push({
+          id: l.id,
+          title: l.source === 'other' ? `New lead: ${l.contact_name}` : `New ${LEAD_SOURCE_LABEL[l.source]} lead: ${l.contact_name}`,
+          detail: `Not called yet · ${since(l.created_at, now)} · ${who ? `with ${who}` : 'not given to anyone'}`,
+          action: 'Open',
+          tone: 'attention',
+          go: () => router.push({ pathname: '/leads/lead', params: { id: l.id } }),
+          rank: 0.5,
+        });
+      }
       for (const t of (tasks.data ?? []).filter((x) => x.status === 'open' && x.assigned_to !== profile?.id && taskState(x).text === 'Overdue')) {
         needs.push({
           id: t.id,
@@ -200,7 +232,23 @@ function SalesToday({ firstName }: { firstName: string }) {
           rank: 1.3,
         });
       }
-      for (const r of (invoices.data ?? []).filter(reminderDue)) {
+      const todayIso = salesDay();
+      for (const r of invoices.data ?? []) {
+        const promised = r.invoice.promised_on;
+        if (r.balance <= 0 || !promised) continue;
+        if (promised > todayIso) continue;
+        const broken = promised < todayIso;
+        needs.push({
+          id: r.invoice.id,
+          title: broken ? 'Payment promise broken' : 'Payment promised today',
+          detail: `${r.party?.name ?? 'Customer'} · ${r.invoice.number} · ${money(r.balance)}${broken ? ` · promised ${formatDay(promised)}` : ''}`,
+          action: broken ? 'Remind' : 'Open',
+          tone: broken ? 'attention' : 'calm',
+          go: () => router.push({ pathname: '/money/invoice', params: { id: r.invoice.id } }),
+          rank: broken ? 1.0 : 1.05,
+        });
+      }
+      for (const r of (invoices.data ?? []).filter((x) => !x.invoice.promised_on && reminderDue(x))) {
         needs.push({
           id: r.invoice.id,
           title: r.daysOverdue > 0 ? `Payment overdue · ${r.daysOverdue} days` : 'Payment due soon',
@@ -248,17 +296,26 @@ function SalesToday({ firstName }: { firstName: string }) {
       sentCount: sent.length,
       sentValue,
       followUpsDue: sent.filter((x) => followUpState(x.quote)?.due).length,
+      pipeline: MAIN_STAGES.filter((st) => st !== 'won').map((st) => ({ stage: st, count: ls.filter((l) => l.status === st).length })),
+      missed: missedFollowUps(ls, profile?.id).length,
     };
-  }, [leads.data, quotes.data, orders.data, stock.data, raw.data, prospects.data, invoices.data, uninvoiced.data, tasks.data, team.data, profile?.id, isOwner]);
+  }, [leads.data, quotes.data, orders.data, stock.data, raw.data, prospects.data, invoices.data, uninvoiced.data, tasks.data, team.data, profile?.id, isOwner, now]);
 
   const loading = leads.isLoading || quotes.isLoading;
+  const isSales = !isOwner;
 
   return (
     <Screen>
-      <Header eyebrow={todayLabel()} title={`${greeting()}, ${firstName}`} />
+      <Header eyebrow={isOwner ? `Owner view · ${todayLabel()}` : todayLabel()} title={isOwner ? 'Business today' : `${greeting()}, ${firstName}`} />
 
       {isOwner ? <SetupCard /> : null}
+      {isOwner ? <OwnerBusiness pipeline={view.pipeline} /> : null}
 
+      {isOwner ? (
+        <NeedsList needs={view.needs} loading={loading} showAll={showAll} setShowAll={setShowAll} title="Needs your attention" />
+      ) : null}
+
+      {isOwner ? <Label style={styles.section}>Your calls</Label> : null}
       <View style={styles.grid}>
         <Card style={styles.tile}>
           <Body muted size={13}>Calls today</Body>
@@ -275,13 +332,10 @@ function SalesToday({ firstName }: { firstName: string }) {
         {isOwner ? (
           <Card style={styles.tile}>
             <Body muted size={13}>Collected today</Body>
-            <BigNumber>{formatInr(collected.data?.amount ?? 0).replace(/\.00$/, '')}</BigNumber>
+            <BigNumber>{money(collected.data?.amount ?? 0)}</BigNumber>
           </Card>
         ) : (
-          <Card style={styles.tile}>
-            <Body muted size={13}>To call</Body>
-            <BigNumber>{view.queue.length}</BigNumber>
-          </Card>
+          <MyScore userId={profile?.id} />
         )}
       </View>
 
@@ -314,14 +368,33 @@ function SalesToday({ firstName }: { firstName: string }) {
       ) : null}
       {view.queue.length > 8 ? <Button label={showAllCalls ? 'Show fewer' : `Show all ${view.queue.length}`} variant="secondary" onPress={() => setShowAllCalls((v) => !v)} /> : null}
 
-      <Label style={styles.section}>Needs you · {view.needs.length}</Label>
-      {loading ? <Loading /> : null}
-      {!loading && view.needs.length === 0 ? (
-        <Empty title="All clear" detail="Quotes to send, payments and despatches will show up here." />
+      {isSales ? <NeedsList needs={view.needs} loading={loading} showAll={showAll} setShowAll={setShowAll} title="Needs you" /> : null}
+
+      {isSales ? (
+        <View style={[styles.hero, { backgroundColor: c.primary }]}>
+          <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>Quotes out with customers</Text>
+          <Text style={[styles.heroValue, { color: c.onPrimary }]}>{money(view.sentValue)}</Text>
+          <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>
+            {view.sentCount} quote{view.sentCount === 1 ? '' : 's'} sent · {view.followUpsDue} follow-up{view.followUpsDue === 1 ? '' : 's'} due
+          </Text>
+        </View>
       ) : null}
-      {view.needs.length > 0 ? (
+
+      {isSales ? <DayReportCard userId={profile?.id} missed={view.missed} /> : null}
+    </Screen>
+  );
+}
+
+function NeedsList({ needs, loading, showAll, setShowAll, title }: { needs: Need[]; loading: boolean; showAll: boolean; setShowAll: (f: (v: boolean) => boolean) => void; title: string }) {
+  const c = useTheme();
+  return (
+    <>
+      <Label style={styles.section}>{title} · {needs.length}</Label>
+      {loading ? <Loading /> : null}
+      {!loading && needs.length === 0 ? <Empty title="All clear" detail="Quotes to send, payments and despatches will show up here." /> : null}
+      {needs.length > 0 ? (
         <Card style={{ paddingVertical: Spacing.one }}>
-          {(showAll ? view.needs : view.needs.slice(0, 8)).map((n, i) => (
+          {(showAll ? needs : needs.slice(0, 8)).map((n, i) => (
             <Row key={`${n.id}-${n.title}`} first={i === 0}>
               <View style={[styles.dot, { backgroundColor: n.tone === 'attention' ? c.attention : c.primary }]} />
               <View style={{ flex: 1, gap: 2 }}>
@@ -333,17 +406,120 @@ function SalesToday({ firstName }: { firstName: string }) {
           ))}
         </Card>
       ) : null}
-      {view.needs.length > 8 ? <Button label={showAll ? 'Show fewer' : `Show all ${view.needs.length}`} variant="secondary" onPress={() => setShowAll((v) => !v)} /> : null}
+      {needs.length > 8 ? <Button label={showAll ? 'Show fewer' : `Show all ${needs.length}`} variant="secondary" onPress={() => setShowAll((v) => !v)} /> : null}
+    </>
+  );
+}
 
+/** Owner's view of the business: money this month, the pipeline and the team's week. */
+function OwnerBusiness({ pipeline }: { pipeline: { stage: (typeof MAIN_STAGES)[number]; count: number }[] }) {
+  const c = useTheme();
+  const month = monthStart();
+  const week = weekStart();
+  const today = salesDay();
+  const collected = useCollectedSince(month, true);
+  const invoices = useInvoices();
+  const won = useWonSince(month);
+  const results = useTeamResults(week, today);
+  const reports = useDayReports(today);
+  const a = ageing(invoices.data ?? []);
+  const overdueCount = a.open.filter((r) => r.daysOverdue > 0).length;
+  const stages = [...pipeline, { stage: 'won' as const, count: won.data ?? 0 }];
+  const total = stages.reduce((s, x) => s + x.count, 0);
+  const shades = [0.35, 0.55, 0.78, 1];
+  const sales = (results.data ?? []).filter((r) => r.role === 'sales');
+  const sent = sales.filter((r) => (reports.data ?? []).some((d) => d.user_id === r.user_id));
+  const notSent = sales.filter((r) => !sent.includes(r));
+  const monthName = new Date().toLocaleDateString('en-IN', { month: 'long', timeZone: SALES.timeZone });
+
+  return (
+    <>
       <View style={[styles.hero, { backgroundColor: c.primary }]}>
-        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>Quotes out with customers</Text>
-        <Text style={[styles.heroValue, { color: c.onPrimary }]}>{formatInr(view.sentValue).replace(/\.00$/, '')}</Text>
+        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>Collected in {monthName}</Text>
+        <Text style={[styles.heroValue, { color: c.onPrimary }]}>{money(collected.data ?? 0)}</Text>
         <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>
-          {view.sentCount} quote{view.sentCount === 1 ? '' : 's'} sent · {view.followUpsDue} follow-up{view.followUpsDue === 1 ? '' : 's'} due
+          {money(a.total)} more due · {overdueCount} invoice{overdueCount === 1 ? '' : 's'} overdue
         </Text>
       </View>
 
-    </Screen>
+      <Label style={styles.section}>Pipeline</Label>
+      <Card style={{ gap: 10 }}>
+        <View style={[styles.bar, { backgroundColor: c.neutralSoft }]}>
+          {total > 0
+            ? stages.map((x, i) => (x.count > 0 ? <View key={x.stage} style={{ flex: x.count, backgroundColor: c.primary, opacity: shades[i] }} /> : null))
+            : null}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          {stages.map((x) => (
+            <Body key={x.stage} muted size={13}>
+              {x.stage === 'won' ? 'Won this month' : STAGE_LABEL[x.stage]} {x.count}
+            </Body>
+          ))}
+        </View>
+      </Card>
+
+      <Label style={styles.section}>Team this week</Label>
+      <Card style={{ paddingVertical: Spacing.two, gap: 0 }}>
+        <View style={[styles.tr, { borderBottomColor: c.line }]}>
+          <Text style={[styles.th, styles.tName, { color: c.textSecondary }]}>Person</Text>
+          {['Calls', 'Talked', 'Quotes', 'Orders', 'Points'].map((h) => (
+            <Text key={h} style={[styles.th, styles.tNum, { color: c.textSecondary }]}>{h}</Text>
+          ))}
+        </View>
+        {results.isLoading ? <Loading /> : null}
+        {(results.data ?? []).map((r, i, all) => (
+          <View key={r.user_id} style={[styles.tr, { borderBottomColor: c.line, borderBottomWidth: i === all.length - 1 ? 0 : StyleSheet.hairlineWidth * 2 }]}>
+            <Text numberOfLines={1} style={[styles.td, styles.tName, { color: c.text, fontFamily: FontFamily.sansSemiBold }]}>{r.full_name.split(' ')[0]}</Text>
+            {[r.calls, r.connected, r.quotes, r.orders, r.points].map((v, j) => (
+              <Text key={j} style={[styles.td, styles.tNum, { color: c.text }]}>{formatNum(v)}</Text>
+            ))}
+          </View>
+        ))}
+      </Card>
+      {sales.length > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/more/day-reports')} style={{ paddingHorizontal: Spacing.one, gap: 2 }}>
+          <Body muted size={13}>
+            Day reports today: {sent.length ? sent.map((r) => r.full_name.split(' ')[0]).join(', ') + ' sent' : 'none yet'}
+            {notSent.length ? ` · waiting for ${notSent.map((r) => r.full_name.split(' ')[0]).join(', ')}` : ''}
+          </Body>
+          <Body size={13} style={{ color: c.primaryText }}>See day reports ›</Body>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+/** A salesperson's points today, with the week's total. */
+function MyScore({ userId }: { userId: string | undefined }) {
+  const today = salesDay();
+  const day = useTeamResults(today, today, !!userId);
+  const week = useTeamResults(weekStart(), today, !!userId);
+  const mine = (rows: { user_id: string; points: number }[] | undefined) => rows?.find((r) => r.user_id === userId)?.points ?? 0;
+  return (
+    <Card style={styles.tile}>
+      <Body muted size={13}>Score today</Body>
+      <BigNumber>{formatNum(mine(day.data))}</BigNumber>
+      <Body muted size={12}>{formatNum(mine(week.data))} this week</Body>
+    </Card>
+  );
+}
+
+/** End-of-day report prompt for salespeople. */
+function DayReportCard({ userId, missed }: { userId: string | undefined; missed: number }) {
+  const reports = useDayReports(salesDay(), !!userId);
+  const mine = (reports.data ?? []).find((r) => r.user_id === userId);
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <Body weight="semibold" size={16}>{mine ? 'Day report sent' : 'Close your day'}</Body>
+      <Body muted>
+        {mine
+          ? `Sent at ${new Date(mine.submitted_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: SALES.timeZone })}. You can send it again if more calls come in.`
+          : missed > 0
+            ? `${missed} follow-up${missed === 1 ? '' : 's'} not called today. Give a reason and send your numbers to the owner.`
+            : 'Your numbers fill in by themselves. Add a note and send it to the owner.'}
+      </Body>
+      <Button label={mine ? 'Update day report' : 'Send day report'} variant={mine ? 'secondary' : 'primary'} onPress={() => router.push('/more/day-report')} />
+    </Card>
   );
 }
 
@@ -401,4 +577,10 @@ const styles = StyleSheet.create({
   callBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: Spacing.two, marginLeft: Spacing.one },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  bar: { height: 14, borderRadius: 7, overflow: 'hidden', flexDirection: 'row' },
+  tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth * 2, gap: 4 },
+  th: { fontFamily: FontFamily.sansMedium, fontSize: 12 },
+  td: { fontFamily: FontFamily.sans, fontSize: 15 },
+  tName: { flex: 1.6 },
+  tNum: { flex: 1, textAlign: 'right' },
 });

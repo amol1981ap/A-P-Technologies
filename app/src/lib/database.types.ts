@@ -148,6 +148,31 @@ export type LeadStageChange = {
   changed_at: string;
 };
 
+export type MissedFollowUp = { lead_id: string; name: string; reason: string };
+
+export type DailyReport = {
+  id: string;
+  user_id: string;
+  day: string;
+  calls: number;
+  connected: number;
+  quotes: number;
+  orders: number;
+  missed: MissedFollowUp[];
+  note: string | null;
+  submitted_at: string;
+};
+
+export type TeamResult = {
+  user_id: string;
+  full_name: string;
+  role: AppRole;
+  calls: number;
+  connected: number;
+  quotes: number;
+  orders: number;
+};
+
 export type Quote = {
   id: string;
   number: string;
@@ -304,6 +329,9 @@ export type Invoice = {
   terms_days: number;
   last_reminder_at: string | null;
   reminders_sent: number;
+  /** The day the customer said they would pay. */
+  promised_on: string | null;
+  promise_note: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -417,6 +445,7 @@ export type Database = {
       tasks: Table<Task, Pick<Task, 'title' | 'assigned_to'> & Partial<Omit<Task, 'id' | 'title' | 'assigned_to' | 'created_at' | 'updated_at' | 'created_by'>>>;
       lead_calls: Table<LeadCall, Pick<LeadCall, 'lead_id' | 'outcome'>>;
       lead_stage_changes: Table<LeadStageChange, never>;
+      daily_reports: Table<DailyReport, never>;
       parties: Table<Party, Pick<Party, 'name'> & Partial<Omit<Party, 'id' | 'created_at' | 'updated_at' | 'created_by'>>>;
     };
     Views: {
@@ -438,6 +467,14 @@ export type Database = {
           p_next_step?: string | null;
           p_next_date?: string | null;
         };
+        Returns: string;
+      };
+      team_results: {
+        Args: { p_from: string; p_to: string };
+        Returns: TeamResult[];
+      };
+      submit_day_report: {
+        Args: { p_missed?: MissedFollowUp[]; p_note?: string | null };
         Returns: string;
       };
     };

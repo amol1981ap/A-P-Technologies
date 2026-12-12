@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { CONNECTED, SALES, daysAgo, salesDay } from '@/constants/sales';
+import { CONNECTED, daysAgo, salesDay, startOfDay } from '@/constants/sales';
 
 import type { CallOutcome, Lead, LeadCall, LeadScore, LeadStageChange } from './database.types';
 import { supabase } from './supabase';
@@ -64,15 +64,6 @@ export function callQueue(leads: Lead[]): QueueItem[] {
 
 // ───────── Calls ─────────
 
-/** Start of today in the sales time zone, as an ISO timestamp. */
-function startOfSalesDay() {
-  const day = salesDay();
-  // Offset of the sales time zone from UTC at noon today, e.g. +05:30.
-  const noon = new Date(`${day}T12:00:00Z`);
-  const local = new Date(noon.toLocaleString('en-US', { timeZone: SALES.timeZone }));
-  const offsetMin = Math.round((local.getTime() - noon.getTime()) / 60000);
-  return new Date(Date.parse(`${day}T00:00:00Z`) - offsetMin * 60000).toISOString();
-}
 
 export function useMyCallsToday(userId: string | undefined) {
   return useQuery({
@@ -80,7 +71,7 @@ export function useMyCallsToday(userId: string | undefined) {
     enabled: !!userId,
     queryFn: async () => {
       const rows = unwrap(
-        await supabase.from('lead_calls').select('*').eq('called_by', userId!).gte('called_at', startOfSalesDay()).order('called_at', { ascending: false }),
+        await supabase.from('lead_calls').select('*').eq('called_by', userId!).gte('called_at', startOfDay()).order('called_at', { ascending: false }),
       );
       return { calls: rows.length, connected: rows.filter((r) => CONNECTED.includes(r.outcome)).length };
     },
@@ -143,7 +134,7 @@ export function useLogCall() {
         }),
       ),
     onSuccess: () => {
-      for (const k of ['leads', 'lead', 'calls', 'stages']) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ['leads', 'lead', 'calls', 'stages', 'team']) qc.invalidateQueries({ queryKey: [k] });
     },
   });
 }

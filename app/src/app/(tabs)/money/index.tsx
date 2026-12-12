@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Header, Label, Loading, Meter, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { formatDate, formatInr, formatNum } from '@/lib/calc';
-import { BAND_LABEL, BANDS, ageing, invoiceStatus, reminderDue } from '@/lib/ledger';
+import { BAND_LABEL, BANDS, ageing, invoiceStatus, recoveryList } from '@/lib/ledger';
+import { salesDay } from '@/constants/sales';
 import { useInvoices, useUninvoiced } from '@/lib/money-queries';
 
 const money = (n: number) => formatInr(n).replace(/\.00$/, '');
@@ -14,7 +15,7 @@ export default function MoneyHome() {
   const todo = useUninvoiced();
   const rows = invoices.data ?? [];
   const a = ageing(rows);
-  const collect = rows.filter(reminderDue);
+  const collect = recoveryList(rows, salesDay());
 
   return (
     <Screen>
@@ -54,15 +55,24 @@ export default function MoneyHome() {
 
       {collect.length > 0 ? (
         <>
-          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Time to remind · {collect.length}</Label>
+          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Payment recovery · {collect.length}</Label>
           <Card style={{ paddingVertical: Spacing.one }}>
-            {collect.map((r, i) => (
+            {collect.map(({ row: r, chip, tone, detail }, i) => (
               <Row key={r.invoice.id} first={i === 0}>
-                <View style={{ flex: 1, gap: 2 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ flex: 1, gap: 4 }}
+                  onPress={() => router.push({ pathname: '/money/invoice', params: { id: r.invoice.id } })}>
                   <Body weight="semibold">{r.party?.name ?? 'Customer'}</Body>
-                  <Body muted size={13}>{r.invoice.number} · {money(r.balance)} · {r.daysOverdue > 0 ? `${r.daysOverdue} days late` : `due ${formatDate(r.invoice.due_date)}`}</Body>
-                </View>
-                <Button label="Remind" size="small" variant={r.daysOverdue > 0 ? 'urgent' : 'primary'} onPress={() => router.push({ pathname: '/money/invoice', params: { id: r.invoice.id } })} />
+                  <Body muted size={13}>{r.invoice.number} · {money(r.balance)} · {detail}</Body>
+                  <Chip tone={tone}>{chip}</Chip>
+                </Pressable>
+                <Button
+                  label={tone === 'neutral' ? 'Open' : 'Remind'}
+                  size="small"
+                  variant={tone === 'attention' ? 'urgent' : tone === 'neutral' ? 'secondary' : 'primary'}
+                  onPress={() => router.push({ pathname: '/money/invoice', params: { id: r.invoice.id } })}
+                />
               </Row>
             ))}
           </Card>

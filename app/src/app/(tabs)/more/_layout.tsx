@@ -26,6 +26,8 @@ export default function MoreLayout() {
       <Stack.Screen name="tasks" options={{ title: 'Tasks' }} />
       <Stack.Screen name="password" options={{ title: 'Change password' }} />
       <Stack.Screen name="task" options={{ title: 'Task' }} />
+      <Stack.Screen name="day-report" options={{ title: 'Day report' }} />
+      <Stack.Screen name="day-reports" options={{ title: 'Day reports' }} />
     </Stack>
   );
 }

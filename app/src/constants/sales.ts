@@ -15,7 +15,24 @@ export const SALES = {
   notNowDays: 7,
   /** "Call back" defaults to tomorrow. */
   callBackDays: 1,
+  /** The owner is told about a new lead nobody has called after this many minutes. */
+  uncalledLeadMinutes: 30,
 } as const;
+
+/** Points for the daily score. One place to change what counts most. */
+export const POINTS = {
+  call: 1,
+  connected: 2,
+  quoteSent: 10,
+  orderWon: 50,
+} as const;
+
+export function pointsFor(r: { calls: number; connected: number; quotes: number; orders: number }) {
+  return r.calls * POINTS.call + r.connected * POINTS.connected + r.quotes * POINTS.quoteSent + r.orders * POINTS.orderWon;
+}
+
+/** Reasons a salesperson can give for a follow-up they did not make today. */
+export const MISSED_REASONS = ['Ran out of time', 'Customer not reachable', 'Customer asked for later', 'Waiting for price or sample', 'Other'];
 
 /** Main stages in order, then the side stages. Labels used on the Board, list and lead screen. */
 export const MAIN_STAGES: LeadStatus[] = ['new', 'contacted', 'quoted', 'won'];
@@ -65,6 +82,27 @@ export function dialNumber(phone: string | null | undefined) {
   const d = (phone ?? '').replace(/\D/g, '');
   if (d.length === SALES.localDigits) return `${SALES.countryCode}${d}`;
   return d.length > SALES.localDigits ? d : '';
+}
+
+/** Monday of this week, in the sales time zone. */
+export function weekStart() {
+  const today = salesDay();
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return salesDay(-((dow + 6) % 7));
+}
+
+/** First day of this month, in the sales time zone. */
+export function monthStart() {
+  return `${salesDay().slice(0, 7)}-01`;
+}
+
+/** Midnight at the start of a sales day (default today), as an ISO timestamp for filters. */
+export function startOfDay(isoDate = salesDay()) {
+  // Offset of the sales time zone from UTC at noon that day, e.g. +05:30.
+  const noon = new Date(`${isoDate}T12:00:00Z`);
+  const local = new Date(noon.toLocaleString('en-US', { timeZone: SALES.timeZone }));
+  const offsetMin = Math.round((local.getTime() - noon.getTime()) / 60000);
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) - offsetMin * 60000).toISOString();
 }
 
 export function formatDay(iso: string | null | undefined) {

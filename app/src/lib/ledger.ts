@@ -57,6 +57,32 @@ export function reminderDue(r: InvoiceRow): boolean {
   return d < 0 ? since >= 5 : false;
 }
 
+// ───────── Payment recovery ─────────
+export type RecoveryItem = { row: InvoiceRow; chip: string; tone: StatusTone; detail: string; rank: number };
+
+const shortDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+/**
+ * Money to chase, most urgent first: broken payment promises, promises due today, late
+ * invoices (oldest first), then reminders coming up. A promise for a later date parks the
+ * invoice (shown, but after the late ones) so the customer is not chased before that day.
+ * `today` is the sales day (YYYY-MM-DD).
+ */
+export function recoveryList(rows: InvoiceRow[], today: string): RecoveryItem[] {
+  const items: RecoveryItem[] = [];
+  for (const r of rows) {
+    if (r.invoice.status !== 'issued' || r.balance <= 0) continue;
+    const p = r.invoice.promised_on;
+    const late = r.daysOverdue > 0 ? `${r.daysOverdue} days late` : r.invoice.due_date ? `due ${formatDate(r.invoice.due_date)}` : 'open';
+    if (p && p < today) items.push({ row: r, chip: `Promise broken · ${shortDay(p)}`, tone: 'attention', detail: late, rank: 0 });
+    else if (p && p === today) items.push({ row: r, chip: 'Promised today', tone: 'calm', detail: late, rank: 1 });
+    else if (p) items.push({ row: r, chip: `Promised ${shortDay(p)}`, tone: 'neutral', detail: late, rank: 3 });
+    else if (r.daysOverdue > 0) items.push({ row: r, chip: `${r.daysOverdue} days late`, tone: 'attention', detail: r.invoice.reminders_sent ? `${r.invoice.reminders_sent} reminder${r.invoice.reminders_sent === 1 ? '' : 's'} sent` : 'no reminder sent yet', rank: 2 });
+    else if (reminderDue(r)) items.push({ row: r, chip: late, tone: 'calm', detail: 'reminder due', rank: 4 });
+  }
+  return items.sort((a, b) => a.rank - b.rank || b.row.daysOverdue - a.row.daysOverdue || b.row.balance - a.row.balance);
+}
+
 export function reminderMessage(r: { invoice: Invoice; party: Party | null; balance: number }, company: CompanySettings) {
   const who = r.party?.contact_person || r.party?.name || 'Sir/Madam';
   const d = daysToDue(r.invoice.due_date);

@@ -216,7 +216,7 @@ export function useRecordPayment() {
 export function useUpdateInvoice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Invoice, 'status' | 'eway_bill_no' | 'last_reminder_at' | 'reminders_sent' | 'notes'>>) =>
+    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Invoice, 'status' | 'eway_bill_no' | 'last_reminder_at' | 'reminders_sent' | 'notes' | 'promised_on' | 'promise_note'>>) =>
       unwrap(await supabase.from('invoices').update(fields).eq('id', id).select().single()),
     onSuccess: () => invalidate(qc),
   });

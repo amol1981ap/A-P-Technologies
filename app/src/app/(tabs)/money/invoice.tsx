@@ -12,6 +12,7 @@ import { invoiceStatus, receiptMessage, reminderMessage } from '@/lib/ledger';
 import { PAYMENT_MODE_LABEL, useInvoice, useRecordPayment, useUpdateInvoice, type InvoiceDetail } from '@/lib/money-queries';
 import { blankToNull, useCompany } from '@/lib/queries';
 import { shareQuotePdf } from '@/lib/quote-pdf';
+import { formatDay, salesDay } from '@/constants/sales';
 
 const money = (n: number) => formatInr(n).replace(/\.00$/, '');
 const MODES = (Object.keys(PAYMENT_MODE_LABEL) as PaymentMode[]).map((m) => ({ value: m, label: PAYMENT_MODE_LABEL[m] }));
@@ -39,6 +40,8 @@ function InvoiceView({ d, company }: { d: InvoiceDetail; company: CompanySetting
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [promise, setPromise] = useState(v.promised_on ?? '');
+  const [promiseNote, setPromiseNote] = useState(v.promise_note ?? '');
 
   const row = { invoice: v, party: d.party, paid: d.paid, balance: d.balance, daysOverdue: d.daysOverdue };
   const st = invoiceStatus(row);
@@ -68,6 +71,13 @@ function InvoiceView({ d, company }: { d: InvoiceDetail; company: CompanySetting
     guarded(async () => {
       await Linking.openURL(`https://wa.me/${phone}?text=${encodeURIComponent(reminderMessage(row, company))}`);
       await update.mutateAsync({ id: v.id, last_reminder_at: new Date().toISOString(), reminders_sent: v.reminders_sent + 1 });
+    });
+
+  const savePromise = (clear = false) =>
+    guarded(async () => {
+      const day = clear ? '' : promise.trim();
+      if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Write the promise date as YYYY-MM-DD.');
+      await update.mutateAsync({ id: v.id, promised_on: day || null, promise_note: clear ? null : blankToNull(promiseNote) });
     });
 
   const record = () =>
@@ -175,6 +185,32 @@ function InvoiceView({ d, company }: { d: InvoiceDetail; company: CompanySetting
             <Body muted size={13}>{reminderMessage(row, company)}</Body>
             {phone ? <Button label="Send reminder on WhatsApp" variant={d.daysOverdue > 0 ? 'urgent' : 'primary'} onPress={remind} busy={busy} /> : <Notice>Add a phone number to this customer to send reminders.</Notice>}
             {v.reminders_sent > 0 ? <Body muted size={12}>{v.reminders_sent} sent · last {formatDate(v.last_reminder_at)}</Body> : null}
+          </Card>
+
+          <Card style={{ gap: Spacing.three }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Body weight="semibold" size={16}>Promised to pay</Body>
+              {v.promised_on ? (
+                <Chip tone={v.promised_on < salesDay() ? 'attention' : 'calm'}>
+                  {v.promised_on < salesDay() ? `Broken · ${formatDay(v.promised_on)}` : formatDay(v.promised_on)}
+                </Chip>
+              ) : null}
+            </View>
+            <Body muted size={13}>When the customer gives a date, note it here. Until then the invoice waits; if the day passes unpaid it comes back to the top of Today.</Body>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                ['Tomorrow', 1],
+                ['In 3 days', 3],
+                ['In a week', 7],
+                ['In 2 weeks', 14],
+              ].map(([label, days]) => (
+                <Button key={label} label={String(label)} size="small" variant={promise === salesDay(Number(days)) ? 'primary' : 'secondary'} onPress={() => setPromise(salesDay(Number(days)))} />
+              ))}
+            </View>
+            <Field label="Date" value={promise} onChangeText={setPromise} placeholder="2026-12-20" />
+            <Field label="What they said (optional)" value={promiseNote} onChangeText={setPromiseNote} placeholder="Will pay after their client releases funds" />
+            <Button label="Save promise" onPress={() => savePromise()} busy={busy} disabled={!promise.trim()} />
+            {v.promised_on ? <Button label="Clear promise" variant="secondary" onPress={() => savePromise(true)} busy={busy} /> : null}
           </Card>
         </>
       ) : null}
