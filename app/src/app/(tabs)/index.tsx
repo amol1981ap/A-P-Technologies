@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BigNumber, Body, Button, Card, Empty, Header, Label, Loading, Row, Screen, type Tone } from '@/components/ui';
+import { BigNumber, Body, Button, Card, Chip, Empty, Header, Label, Loading, Row, Screen, type Tone } from '@/components/ui';
 import { FontFamily, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
@@ -10,7 +10,10 @@ import { addDaysIso, formatInr, formatNum, isPriced, totals } from '@/lib/calc';
 import { followUpState } from '@/lib/followups';
 import { useDespatches, useFinishedStock, useOrders, useProductionEntries, useRawStock } from '@/lib/ops-queries';
 import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
+import { useCalling } from '@/components/calling';
 import { MyTasks } from '@/components/my-tasks';
+import { SALES } from '@/constants/sales';
+import { callQueue, useCollectedToday, useMyCallsToday } from '@/lib/calling';
 import { useProspects } from '@/lib/growth-queries';
 import { taskState, useTasks } from '@/lib/tasks-queries';
 import { reminderDue } from '@/lib/ledger';
@@ -123,6 +126,10 @@ function SalesToday({ firstName }: { firstName: string }) {
   const { profile } = useAuth();
   const uninvoiced = useUninvoiced();
   const [showAll, setShowAll] = useState(false);
+  const [showAllCalls, setShowAllCalls] = useState(false);
+  const calling = useCalling();
+  const myCalls = useMyCallsToday(profile?.id);
+  const collected = useCollectedToday(isOwner);
 
   const view = useMemo(() => {
     const ls = leads.data ?? [];
@@ -157,18 +164,6 @@ function SalesToday({ firstName }: { firstName: string }) {
       }
     }
 
-    const quotedLeadIds = new Set(qs.map((x) => x.quote.lead_id));
-    for (const l of ls.filter((x) => x.status === 'new' && !quotedLeadIds.has(x.id))) {
-      needs.push({
-        id: l.id,
-        title: l.score === 'hot' ? 'Hot lead' : 'New lead',
-        detail: `${l.company || l.contact_name}${l.location ? ` · ${l.location}` : ''}`,
-        action: 'Open',
-        tone: l.score === 'hot' ? 'attention' : 'calm',
-        go: () => router.push({ pathname: '/leads/lead', params: { id: l.id } }),
-        rank: l.score === 'hot' ? 1.5 : 3,
-      });
-    }
     const today = addDaysIso(0);
     const dueProspects = (prospects.data ?? []).filter((x) => x.next_action_date && x.next_action_date <= today && x.status !== 'converted' && x.status !== 'dropped');
     if (dueProspects.length > 0) {
@@ -245,6 +240,8 @@ function SalesToday({ firstName }: { firstName: string }) {
     const sentValue = sent.reduce((s, x) => s + (x.items.every(isPriced) ? totals(x.items).total : 0), 0);
     return {
       needs,
+      queue: callQueue(ls),
+      quotesToSend: qs.filter((x) => x.quote.status === 'draft' && x.items.length > 0 && x.items.every(isPriced)).length,
       newLeads: ls.filter((l) => l.status === 'new').length,
       hot: ls.filter((l) => l.status === 'new' && l.score === 'hot').length,
       openQuotes: qs.filter((x) => x.quote.status === 'draft' || x.quote.status === 'sent').length,
@@ -262,36 +259,65 @@ function SalesToday({ firstName }: { firstName: string }) {
 
       {isOwner ? <SetupCard /> : null}
 
-      <View style={[styles.hero, { backgroundColor: c.primary }]}>
-        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>Quotes out with customers</Text>
-        <Text style={[styles.heroValue, { color: c.onPrimary }]}>{formatInr(view.sentValue).replace(/\.00$/, '')}</Text>
-        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>
-          {view.sentCount} quote{view.sentCount === 1 ? '' : 's'} sent · waiting for a decision
-        </Text>
+      <View style={styles.grid}>
+        <Card style={styles.tile}>
+          <Body muted size={13}>Calls today</Body>
+          <BigNumber>{myCalls.data?.calls ?? 0}<Text style={[styles.of, { color: c.textSecondary }]}> of {SALES.dailyCallTarget}</Text></BigNumber>
+        </Card>
+        <Card style={styles.tile}>
+          <Body muted size={13}>Connected</Body>
+          <BigNumber>{myCalls.data?.connected ?? 0}</BigNumber>
+        </Card>
+        <Card style={styles.tile}>
+          <Body muted size={13}>Quotes to send</Body>
+          <BigNumber tone={view.quotesToSend ? 'attention' : undefined}>{view.quotesToSend}</BigNumber>
+        </Card>
+        {isOwner ? (
+          <Card style={styles.tile}>
+            <Body muted size={13}>Collected today</Body>
+            <BigNumber>{formatInr(collected.data?.amount ?? 0).replace(/\.00$/, '')}</BigNumber>
+          </Card>
+        ) : (
+          <Card style={styles.tile}>
+            <Body muted size={13}>To call</Body>
+            <BigNumber>{view.queue.length}</BigNumber>
+          </Card>
+        )}
       </View>
 
-      <View style={styles.grid}>
-        <Card style={styles.stat}>
-          <Body muted size={13}>New leads</Body>
-          <BigNumber>{view.newLeads}</BigNumber>
-          <Body muted size={12}>{view.hot} hot</Body>
+      {view.queue.length > 0 ? (
+        <Button
+          label={`Start calling · ${view.queue.length} ${view.queue.length === 1 ? 'person' : 'people'}`}
+          onPress={() => calling.call(view.queue[0].lead, view.queue.slice(1).map((q) => q.lead))}
+        />
+      ) : null}
+
+      <Label style={styles.section}>Call now · {view.queue.length}</Label>
+      {!loading && view.queue.length === 0 ? <Empty title="No one to call right now" detail="New leads and follow-ups due today appear here." /> : null}
+      {view.queue.length > 0 ? (
+        <Card style={{ paddingVertical: Spacing.one }}>
+          {(showAllCalls ? view.queue : view.queue.slice(0, 8)).map((q, i) => (
+            <Row key={q.lead.id} first={i === 0}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${q.lead.contact_name}`}
+                style={{ flex: 1, gap: 4 }}
+                onPress={() => router.push({ pathname: '/leads/lead', params: { id: q.lead.id } })}>
+                <Body weight="semibold">{q.lead.company && q.lead.company !== q.lead.contact_name ? `${q.lead.contact_name} · ${q.lead.company}` : q.lead.contact_name}</Body>
+                <Body muted size={13}>{q.detail}</Body>
+                <Chip tone={q.tone}>{q.chip}</Chip>
+              </Pressable>
+              <CallButton onPress={() => calling.call(q.lead, view.queue.slice(view.queue.indexOf(q) + 1).map((x) => x.lead))} label={`Call ${q.lead.contact_name}`} />
+            </Row>
+          ))}
         </Card>
-        <Card style={styles.stat}>
-          <Body muted size={13}>Open quotes</Body>
-          <BigNumber>{view.openQuotes}</BigNumber>
-          <Body muted size={12}>draft or sent</Body>
-        </Card>
-        <Card style={styles.stat}>
-          <Body muted size={13}>Follow-ups due</Body>
-          <BigNumber tone={view.followUpsDue ? 'attention' : undefined}>{view.followUpsDue}</BigNumber>
-          <Body muted size={12}>day 3, 7, 12</Body>
-        </Card>
-      </View>
+      ) : null}
+      {view.queue.length > 8 ? <Button label={showAllCalls ? 'Show fewer' : `Show all ${view.queue.length}`} variant="secondary" onPress={() => setShowAllCalls((v) => !v)} /> : null}
 
       <Label style={styles.section}>Needs you · {view.needs.length}</Label>
       {loading ? <Loading /> : null}
       {!loading && view.needs.length === 0 ? (
-        <Empty title="All clear" detail="New leads and follow-ups will show up here." />
+        <Empty title="All clear" detail="Quotes to send, payments and despatches will show up here." />
       ) : null}
       {view.needs.length > 0 ? (
         <Card style={{ paddingVertical: Spacing.one }}>
@@ -309,7 +335,29 @@ function SalesToday({ firstName }: { firstName: string }) {
       ) : null}
       {view.needs.length > 8 ? <Button label={showAll ? 'Show fewer' : `Show all ${view.needs.length}`} variant="secondary" onPress={() => setShowAll((v) => !v)} /> : null}
 
+      <View style={[styles.hero, { backgroundColor: c.primary }]}>
+        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>Quotes out with customers</Text>
+        <Text style={[styles.heroValue, { color: c.onPrimary }]}>{formatInr(view.sentValue).replace(/\.00$/, '')}</Text>
+        <Text style={[styles.heroLabel, { color: c.heroSubtext }]}>
+          {view.sentCount} quote{view.sentCount === 1 ? '' : 's'} sent · {view.followUpsDue} follow-up{view.followUpsDue === 1 ? '' : 's'} due
+        </Text>
+      </View>
+
     </Screen>
+  );
+}
+
+function CallButton({ onPress, label }: { onPress: () => void; label: string }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.callBtn, { backgroundColor: c.primary, opacity: pressed ? 0.8 : 1 }]}>
+      <Text style={{ color: c.onPrimary, fontSize: 18 }}>✆</Text>
+    </Pressable>
   );
 }
 
@@ -348,6 +396,9 @@ const styles = StyleSheet.create({
   heroValue: { fontFamily: FontFamily.serif, fontSize: 38, lineHeight: 44 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   stat: { flexGrow: 1, flexBasis: 100, gap: 4 },
+  tile: { flexGrow: 1, flexBasis: 140, gap: 4 },
+  of: { fontFamily: FontFamily.sans, fontSize: 15 },
+  callBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: Spacing.two, marginLeft: Spacing.one },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { STAGE_LABEL } from '@/constants/sales';
+
 import { addDaysIso } from './calc';
 import type { Lead, LeadStatus, Party, Quote, QuoteItem, QuoteStatus } from './database.types';
 import { supabase } from './supabase';
@@ -20,13 +22,7 @@ export const LEAD_SOURCE_LABEL: Record<Lead['source'], string> = {
   walk_in: 'Walk-in',
   other: 'Other',
 };
-export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
-  new: 'New',
-  contacted: 'Contacted',
-  quoted: 'Quoted',
-  won: 'Won',
-  lost: 'Lost',
-};
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = STAGE_LABEL;
 export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   draft: 'Draft',
   sent: 'Sent',
@@ -58,7 +54,10 @@ export function useLead(id: string | undefined) {
   });
 }
 
-export type LeadInput = Omit<Lead, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'party_id' | 'assigned_to' | 'lost_reason'>;
+export type LeadInput = Omit<Lead, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'party_id' | 'assigned_to' | 'lost_reason' | 'next_step' | 'last_called_at' | 'last_contacted_at'> & {
+  /** Only the owner may change who handles a lead; the database enforces it. */
+  assigned_to?: string | null;
+};
 
 export function useSaveLead() {
   const qc = useQueryClient();
@@ -74,7 +73,7 @@ export function useSaveLead() {
 export function useUpdateLead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Lead, 'status' | 'lost_reason' | 'next_follow_up' | 'score'>>) =>
+    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Lead, 'status' | 'lost_reason' | 'next_follow_up' | 'next_step' | 'score' | 'assigned_to'>>) =>
       unwrap(await supabase.from('leads').update(fields).eq('id', id).select().single()),
     onSuccess: () => invalidate(qc),
   });

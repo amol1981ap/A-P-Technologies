@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { FunnelView } from '@/components/funnel-view';
+import { LeadBoard } from '@/components/lead-board';
+import { STAGE_LABEL, formatDay, salesDay } from '@/constants/sales';
 import { GrowthView } from '@/components/growth-view';
 import { Body, Card, Chip, Empty, ErrorText, Header, Loading, Screen, Segmented, type Tone } from '@/components/ui';
 import { FontFamily, Radius } from '@/constants/theme';
@@ -12,7 +14,7 @@ import type { Lead, LeadScore } from '@/lib/database.types';
 import { followUpState } from '@/lib/followups';
 import { LEAD_SOURCE_LABEL, QUOTE_STATUS_LABEL, useLeads, useQuotes, type QuoteListItem } from '@/lib/sales-queries';
 
-type View_ = 'leads' | 'quotes' | 'growth' | 'funnel';
+type View_ = 'leads' | 'board' | 'quotes' | 'growth' | 'funnel';
 type Filter = 'open' | LeadScore | 'closed';
 
 const SCORE_TONE: Record<LeadScore, Tone> = { hot: 'attention', warm: 'calm', cold: 'neutral' };
@@ -25,9 +27,9 @@ export default function LeadsHome() {
     <Screen>
       <Header
         eyebrow="Sales"
-        title={view === 'leads' ? 'Leads' : view === 'quotes' ? 'Quotes' : view === 'funnel' ? 'Funnel' : 'Growth'}
+        title={view === 'leads' || view === 'board' ? 'Leads' : view === 'quotes' ? 'Quotes' : view === 'funnel' ? 'Funnel' : 'Growth'}
         right={
-          view === 'leads' ? (
+          view === 'leads' || view === 'board' ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Add lead"
@@ -40,7 +42,8 @@ export default function LeadsHome() {
       />
       <Segmented
         options={[
-          { value: 'leads', label: 'Leads' },
+          { value: 'leads', label: 'List' },
+          { value: 'board', label: 'Board' },
           { value: 'quotes', label: 'Quotes' },
           { value: 'funnel', label: 'Funnel' },
           { value: 'growth', label: 'Growth' },
@@ -48,8 +51,19 @@ export default function LeadsHome() {
         value={view}
         onChange={setView}
       />
-      {view === 'leads' ? <LeadList /> : view === 'quotes' ? <QuoteList /> : view === 'funnel' ? <FunnelView /> : <GrowthView />}
+      {view === 'leads' ? <LeadList /> : view === 'board' ? <BoardView /> : view === 'quotes' ? <QuoteList /> : view === 'funnel' ? <FunnelView /> : <GrowthView />}
     </Screen>
+  );
+}
+
+function BoardView() {
+  const { data, isLoading, error } = useLeads();
+  return (
+    <>
+      {isLoading ? <Loading /> : null}
+      <ErrorText>{error?.message}</ErrorText>
+      {data ? <LeadBoard leads={data} /> : null}
+    </>
   );
 }
 
@@ -95,7 +109,12 @@ function LeadList() {
 function LeadCard({ lead: l }: { lead: Lead }) {
   const c = useTheme();
   const age = daysSince(l.created_at);
-  const next = l.status === 'new' ? 'New · quote it' : l.status === 'contacted' ? 'Contacted' : l.status === 'quoted' ? 'Quoted' : l.status === 'won' ? 'Won' : 'Lost';
+  const overdue = !!l.next_follow_up && l.next_follow_up < salesDay() && l.status !== 'won' && l.status !== 'lost';
+  const next = l.status === 'not_now' && l.next_follow_up
+    ? `Not now · ${formatDay(l.next_follow_up)}`
+    : l.next_step && l.status !== 'won' && l.status !== 'lost'
+      ? `${l.next_step}${l.next_follow_up ? ` · ${formatDay(l.next_follow_up)}` : ''}`
+      : STAGE_LABEL[l.status];
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/leads/lead', params: { id: l.id } })}>
       <Card style={{ gap: 10 }}>
@@ -111,7 +130,7 @@ function LeadCard({ lead: l }: { lead: Lead }) {
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10 }}>
           <Body muted size={12}>{LEAD_SOURCE_LABEL[l.source]} · {age === 0 ? 'today' : `${age} d ago`}</Body>
-          <Body weight="medium" size={13} style={{ color: l.status === 'new' ? c.primaryText : c.textSecondary }}>{next}</Body>
+          <Body weight="medium" size={13} style={{ color: overdue ? c.attentionText : l.status === 'new' ? c.primaryText : c.textSecondary }}>{next}</Body>
         </View>
       </Card>
     </Pressable>

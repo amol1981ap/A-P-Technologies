@@ -12,7 +12,8 @@ export type RebarSurface = 'sand_coated' | 'ribbed';
 export type RebarShape = 'straight' | 'bent_up';
 export type LeadSource = 'instagram' | 'facebook' | 'whatsapp' | 'website' | 'indiamart' | 'referral' | 'phone' | 'walk_in' | 'other';
 export type LeadScore = 'hot' | 'warm' | 'cold';
-export type LeadStatus = 'new' | 'contacted' | 'quoted' | 'won' | 'lost';
+export type LeadStatus = 'new' | 'contacted' | 'quoted' | 'not_now' | 'won' | 'lost';
+export type CallOutcome = 'interested' | 'not_interested' | 'call_back' | 'send_quote' | 'order_placed' | 'not_now' | 'wrong_number' | 'no_answer';
 export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired';
 export type OrderStage = 'new' | 'in_production' | 'ready' | 'dispatched' | 'delivered' | 'cancelled';
 export type DespatchStatus = 'pending' | 'loaded' | 'delivered';
@@ -116,9 +117,35 @@ export type Lead = {
   campaign: string | null;
   influencer_id: string | null;
   lost_reason: string | null;
+  next_step: string | null;
+  last_called_at: string | null;
+  last_contacted_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type LeadCall = {
+  id: string;
+  lead_id: string;
+  called_by: string;
+  called_at: string;
+  duration_sec: number | null;
+  outcome: CallOutcome;
+  tags: string[];
+  note: string | null;
+  next_step: string | null;
+  next_date: string | null;
+};
+
+export type LeadStageChange = {
+  id: string;
+  lead_id: string;
+  from_status: LeadStatus | null;
+  to_status: LeadStatus;
+  note: string | null;
+  changed_by: string | null;
+  changed_at: string;
 };
 
 export type Quote = {
@@ -388,6 +415,8 @@ export type Database = {
       batch_tests: Table<BatchTest, Pick<BatchTest, 'batch_no'> & Partial<Omit<BatchTest, 'id' | 'batch_no' | 'created_at' | 'created_by'>>>;
       batch_test_values: Table<BatchTestValue, Omit<BatchTestValue, 'id'>>;
       tasks: Table<Task, Pick<Task, 'title' | 'assigned_to'> & Partial<Omit<Task, 'id' | 'title' | 'assigned_to' | 'created_at' | 'updated_at' | 'created_by'>>>;
+      lead_calls: Table<LeadCall, Pick<LeadCall, 'lead_id' | 'outcome'>>;
+      lead_stage_changes: Table<LeadStageChange, never>;
       parties: Table<Party, Pick<Party, 'name'> & Partial<Omit<Party, 'id' | 'created_at' | 'updated_at' | 'created_by'>>>;
     };
     Views: {
@@ -398,7 +427,20 @@ export type Database = {
       material_cost: { Row: MaterialCost; Relationships: [] };
       raw_material_stock: { Row: RawMaterialStock; Relationships: [] };
     };
-    Functions: { [_ in never]: never };
+    Functions: {
+      log_call: {
+        Args: {
+          p_lead: string;
+          p_outcome: CallOutcome;
+          p_duration_sec?: number | null;
+          p_tags?: string[];
+          p_note?: string | null;
+          p_next_step?: string | null;
+          p_next_date?: string | null;
+        };
+        Returns: string;
+      };
+    };
     Enums: {
       app_role: AppRole;
       party_type: PartyType;

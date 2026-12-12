@@ -1,12 +1,17 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Modal, View } from 'react-native';
 
 import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
+import { useCalling } from '@/components/calling';
+import { MoveDialog } from '@/components/lead-board';
+import { OUTCOME_LABEL, STAGE_LABEL, dialNumber, formatDay, formatDuration, salesDay } from '@/constants/sales';
 import { Spacing } from '@/constants/theme';
-import { waNumber } from '@/lib/calc';
+import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
+import { useLeadCalls, useStageChanges } from '@/lib/calling';
 import type { Lead, LeadScore, LeadSource } from '@/lib/database.types';
-import { blankToNull, useCompany, useParties } from '@/lib/queries';
+import { blankToNull, useCompany, useParties, useTeam } from '@/lib/queries';
 import { scoreLead } from '@/lib/scoring';
 import {
   LEAD_SOURCE_LABEL,
@@ -15,7 +20,6 @@ import {
   useLead,
   useQuotes,
   useSaveLead,
-  useUpdateLead,
 } from '@/lib/sales-queries';
 
 const ROLES = ['Contractor', 'Developer / Builder', 'Consultant', 'Government', 'Dealer', 'Other'];
@@ -32,7 +36,14 @@ export default function LeadScreen() {
 
 function LeadForm({ existing }: { existing: Lead | null }) {
   const save = useSaveLead();
-  const update = useUpdateLead();
+  const calling = useCalling();
+  const c = useTheme();
+  const { isOwner } = useAuth();
+  const team = useTeam();
+  const calls = useLeadCalls(existing?.id);
+  const stages = useStageChanges(existing?.id);
+  const [moving, setMoving] = useState(false);
+  const [owner, setOwner] = useState<string>(existing?.assigned_to ?? '');
   const createQuote = useCreateQuoteFromLead();
   const company = useCompany();
   const quotes = useQuotes();
@@ -50,7 +61,6 @@ function LeadForm({ existing }: { existing: Lead | null }) {
   const [campaign, setCampaign] = useState(existing?.campaign ?? '');
   const [influencer, setInfluencer] = useState<string | null>(existing?.influencer_id ?? null);
   const [score, setScore] = useState<LeadScore | 'auto'>(existing?.score ?? 'auto');
-  const [lostReason, setLostReason] = useState('');
   const [msg, setMsg] = useState('');
 
   const closed = existing?.status === 'won' || existing?.status === 'lost';
@@ -80,6 +90,7 @@ function LeadForm({ existing }: { existing: Lead | null }) {
         score: score === 'auto' ? scoreLead(fields) : score,
         status: existing?.status ?? 'new',
         next_follow_up: existing?.next_follow_up ?? null,
+        ...(isOwner ? { assigned_to: owner || null } : {}),
       });
       router.back();
     } catch (e) {
@@ -98,18 +109,10 @@ function LeadForm({ existing }: { existing: Lead | null }) {
     }
   }
 
-  async function setStatus(status: Lead['status'], reason?: string) {
-    if (!existing) return;
-    setMsg('');
-    try {
-      await update.mutateAsync({ id: existing.id, status, lost_reason: reason ?? null });
-      router.back();
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-  }
-
-  const wa = waNumber(existing?.phone ?? phone);
+  const canCall = !!existing && !!dialNumber(existing.phone) && !closed;
+  const sellers = (team.data ?? []).filter((p) => p.active && (p.role === 'owner' || p.role === 'sales'));
+  const today = salesDay();
+  const overdue = !!existing?.next_follow_up && existing.next_follow_up < today && !closed;
 
   return (
     <Screen nested>
@@ -117,21 +120,35 @@ function LeadForm({ existing }: { existing: Lead | null }) {
 
       {existing ? (
         <Card style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <Chip tone={existing.status === 'lost' ? 'neutral' : 'calm'}>{existing.status === 'new' ? 'New' : existing.status === 'contacted' ? 'Contacted' : existing.status === 'quoted' ? 'Quoted' : existing.status === 'won' ? 'Won' : 'Lost'}</Chip>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Chip tone={existing.status === 'lost' ? 'neutral' : 'calm'}>{STAGE_LABEL[existing.status]}</Chip>
             <Body muted size={13}>{LEAD_SOURCE_LABEL[existing.source]}</Body>
           </View>
+          {existing.next_step || existing.next_follow_up ? (
+            <Body size={14} style={overdue ? { color: c.attentionText } : undefined}>
+              Next: {[existing.next_step, existing.next_follow_up ? formatDay(existing.next_follow_up) : null].filter(Boolean).join(' · ')}
+              {overdue ? ' · overdue' : ''}
+            </Body>
+          ) : null}
+          {canCall ? (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Button label="Call" onPress={() => calling.call(existing)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="WhatsApp" variant="secondary" onPress={() => calling.whatsapp(existing)} />
+              </View>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {existing.phone ? (
+            {!closed ? (
               <View style={{ flex: 1 }}>
-                <Button label="Call" variant="secondary" onPress={() => Linking.openURL(`tel:${existing.phone}`)} />
+                <Button label="Log a call" variant="secondary" size="small" onPress={() => calling.logOnly(existing)} />
               </View>
             ) : null}
-            {wa ? (
-              <View style={{ flex: 1 }}>
-                <Button label="WhatsApp" variant="secondary" onPress={() => Linking.openURL(`https://wa.me/${wa}`)} />
-              </View>
-            ) : null}
+            <View style={{ flex: 1 }}>
+              <Button label="Move stage" variant="secondary" size="small" onPress={() => setMoving(true)} />
+            </View>
           </View>
           {!closed && myQuotes.length === 0 ? <Button label="Create quote" onPress={startQuote} busy={createQuote.isPending} /> : null}
         </Card>
@@ -161,6 +178,14 @@ function LeadForm({ existing }: { existing: Lead | null }) {
         <Field label="Company" value={org} onChangeText={setOrg} autoCapitalize="words" />
         <Field label="Phone" value={phone} onChangeText={setPhone} keyboard="phone-pad" />
         <ChipPicker label="They are a" options={toOpts(ROLES)} value={role} onChange={setRole} />
+        {isOwner && sellers.length > 1 ? (
+          <ChipPicker
+            label="Handled by"
+            options={[{ value: '', label: 'Not given yet' }, ...sellers.map((p) => ({ value: p.id, label: p.full_name }))]}
+            value={owner}
+            onChange={setOwner}
+          />
+        ) : null}
       </Card>
 
       <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Project</Label>
@@ -196,19 +221,44 @@ function LeadForm({ existing }: { existing: Lead | null }) {
       <ErrorText>{msg}</ErrorText>
       <Button label={existing ? 'Save changes' : 'Add lead'} onPress={submit} busy={save.isPending} />
 
-      {existing && !closed ? (
+      {existing && (calls.data?.length || stages.data?.length) ? (
         <>
-          {existing.status === 'new' ? (
-            <Button label="Mark as contacted" variant="secondary" onPress={() => setStatus('contacted')} busy={update.isPending} />
-          ) : null}
-          <Card style={{ gap: Spacing.three }}>
-            <Body weight="semibold">Close this lead</Body>
-            <Button label="Mark as won" variant="secondary" onPress={() => setStatus('won')} />
-            <Field label="Why was it lost?" value={lostReason} onChangeText={setLostReason} placeholder="Price, went with steel, no project…" />
-            <Button label="Mark as lost" variant="secondary" disabled={!lostReason.trim()} onPress={() => setStatus('lost', lostReason.trim())} />
+          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>History</Label>
+          <Card style={{ gap: 12 }}>
+            {[
+              ...(calls.data ?? []).map((x) => ({
+                at: x.called_at,
+                key: x.id,
+                title: `Call · ${OUTCOME_LABEL[x.outcome]}${x.duration_sec ? ` · ${formatDuration(x.duration_sec)}` : ''}`,
+                detail: [x.tags.join(', '), x.note, x.next_step ? `Next: ${x.next_step}${x.next_date ? ` · ${formatDay(x.next_date)}` : ''}` : null].filter(Boolean).join(' · '),
+                who: x.called_by,
+              })),
+              ...(stages.data ?? []).map((x) => ({
+                at: x.changed_at,
+                key: x.id,
+                title: x.from_status ? `Moved to ${STAGE_LABEL[x.to_status]}` : `Added as ${STAGE_LABEL[x.to_status]}`,
+                detail: x.note ?? '',
+                who: x.changed_by,
+              })),
+            ]
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .slice(0, 30)
+              .map((h) => (
+                <View key={h.key} style={{ gap: 2 }}>
+                  <Body weight="medium" size={14}>{h.title}</Body>
+                  <Body muted size={12}>
+                    {new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                    {team.data?.find((p) => p.id === h.who) ? ` · ${team.data.find((p) => p.id === h.who)!.full_name}` : ''}
+                  </Body>
+                  {h.detail ? <Body size={13}>{h.detail}</Body> : null}
+                </View>
+              ))}
           </Card>
         </>
       ) : null}
+      <Modal visible={moving} transparent animationType="fade" onRequestClose={() => setMoving(false)}>
+        {existing && moving ? <MoveDialog lead={existing} initial={null} onClose={() => setMoving(false)} /> : null}
+      </Modal>
       {existing?.status === 'lost' && existing.lost_reason ? <Notice>Lost: {existing.lost_reason}</Notice> : null}
     </Screen>
   );
