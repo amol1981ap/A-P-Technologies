@@ -5,6 +5,15 @@ import { addDaysIso } from './calc';
 import type {
   AcademyActivity,
   AcademyAssignment,
+  AcademyAttemptPayload,
+  AcademyMissedQuestion,
+  AcademyOption,
+  AcademyPathState,
+  AcademyQuestion,
+  AcademyQuestionInput,
+  AcademyQuestionStatus,
+  AcademyResult,
+  AcademyTranscript,
   AcademyLesson,
   AcademyModule,
   AcademyModuleTime,
@@ -13,7 +22,7 @@ import type {
   AcademyWatch,
   AcademyWatchResult,
 } from './database.types';
-import { supabase } from './supabase';
+import { callFunction, supabase } from './supabase';
 
 function unwrap<R extends { data: unknown; error: { message: string } | null }>(res: R): NonNullable<R['data']> {
   if (res.error) throw new Error(res.error.message);
@@ -318,4 +327,147 @@ export function useLessonCount(moduleId: string | undefined) {
 
 export async function removeAcademyVideo(path: string) {
   await supabase.storage.from('academy-videos').remove([path]);
+}
+
+// ───────── Phase B: transcripts, questions, checks and tests ─────────
+
+/** Where I stand on a path: checks passed, parts to rewatch, module tests. */
+export function usePathState(pathId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'path-state', pathId],
+    enabled: !!pathId,
+    queryFn: async () => {
+      const data = unwrap(await supabase.rpc('academy_path_state', { p_path: pathId! })) as AcademyPathState | null;
+      return data ?? { lessons: {}, modules: {} };
+    },
+  });
+}
+
+export function useTranscript(lessonId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'transcript', lessonId],
+    enabled: !!lessonId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('academy_transcripts').select('*').eq('lesson_id', lessonId!).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as AcademyTranscript | null) ?? null;
+    },
+  });
+}
+
+export type BankQuestion = AcademyQuestion & { options: AcademyOption[] };
+
+/** The question bank of one video, with marks (owner and the path manager only). */
+export function useQuestionBank(lessonId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'bank', lessonId],
+    enabled: !!lessonId,
+    queryFn: async () => {
+      const qs = unwrap(await supabase.from('academy_questions').select('*').eq('lesson_id', lessonId!)) as AcademyQuestion[];
+      const ids = qs.map((q) => q.id);
+      const opts = ids.length ? (unwrap(await supabase.from('academy_options').select('*').in('question_id', ids)) as AcademyOption[]) : [];
+      return qs
+        .map((q) => ({ ...q, options: opts.filter((o) => o.question_id === q.id).sort((a, b) => a.sort - b.sort) }))
+        .sort((a, b) => (a.source_start ?? 0) - (b.source_start ?? 0) || a.created_at.localeCompare(b.created_at));
+    },
+  });
+}
+
+/** Approved / draft question counts for the videos of a path (Studio). */
+export function useQuestionCounts(lessonIds: string[]) {
+  return useQuery({
+    queryKey: ['academy', 'question-counts', lessonIds.join(',')],
+    enabled: lessonIds.length > 0,
+    queryFn: async () => {
+      const rows = unwrap(await supabase.from('academy_questions').select('lesson_id, status').in('lesson_id', lessonIds)) as Pick<AcademyQuestion, 'lesson_id' | 'status'>[];
+      const out = new Map<string, { approved: number; draft: number }>();
+      for (const r of rows) {
+        const c = out.get(r.lesson_id) ?? { approved: 0, draft: 0 };
+        if (r.status === 'approved') c.approved += 1;
+        else if (r.status === 'draft') c.draft += 1;
+        out.set(r.lesson_id, c);
+      }
+      return out;
+    },
+  });
+}
+
+export function useSaveQuestion() {
+  return useAcademyMutation(async (q: AcademyQuestionInput) => unwrap(await supabase.rpc('academy_save_question', { p: q })) as string);
+}
+
+export function useSetQuestionStatus() {
+  return useAcademyMutation(async ({ ids, status }: { ids: string[]; status: AcademyQuestionStatus }) =>
+    unwrap(await supabase.from('academy_questions').update({ status }).in('id', ids).select('id')),
+  );
+}
+
+export function useDeleteQuestion() {
+  return useAcademyMutation(async (id: string) => unwrap(await supabase.from('academy_questions').delete().eq('id', id).select('id')));
+}
+
+export function useMissedQuestions(enabled = true) {
+  return useQuery({
+    queryKey: ['academy', 'missed'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('academy_missed_questions', { p_limit: 8 })) as AcademyMissedQuestion[],
+  });
+}
+
+/** Open a locked module test again after a talk (owner / path manager). */
+export function useResetTest() {
+  return useAcademyMutation(async (a: { person_id: string; module_id: string; note?: string }) =>
+    unwrap(await supabase.rpc('academy_reset', { p_person: a.person_id, p_module: a.module_id, p_note: a.note ?? '' })),
+  );
+}
+
+// Taking a check or test. Grading happens on the server; the phone never sees the marks.
+export async function startCheck(lessonId: string) {
+  return unwrap(await supabase.rpc('academy_start_check', { p_lesson: lessonId })) as AcademyAttemptPayload;
+}
+
+export async function startTest(moduleId: string) {
+  return unwrap(await supabase.rpc('academy_start_test', { p_module: moduleId })) as AcademyAttemptPayload;
+}
+
+export async function saveAnswer(attemptId: string, questionId: string, optionId: string | null) {
+  const { error } = await supabase.rpc('academy_answer', { p_attempt: attemptId, p_question: questionId, p_option: optionId });
+  if (error) throw new Error(error.message);
+}
+
+export async function submitAttempt(attemptId: string, answers: Record<string, string | null>) {
+  return unwrap(await supabase.rpc('academy_submit', { p_attempt: attemptId, p_answers: answers })) as AcademyResult;
+}
+
+export function useAttemptResult(attemptId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'result', attemptId],
+    enabled: !!attemptId,
+    queryFn: async () => unwrap(await supabase.rpc('academy_attempt_result', { p_attempt: attemptId! })) as AcademyResult,
+  });
+}
+
+// Studio: transcripts and AI drafting go through the academy function.
+export async function saveCaptions(lessonId: string, text: string) {
+  return callFunction<{ pieces: number; timed: boolean; warning: string | null }>('academy', { action: 'save_captions', lesson_id: lessonId, text });
+}
+
+export async function rewriteChapters(lessonId: string) {
+  return callFunction<{ ok: true }>('academy', { action: 'chapters', lesson_id: lessonId });
+}
+
+export async function draftQuestions(lessonId: string, count: number, language: 'en' | 'hi' | 'mr') {
+  return callFunction<{ saved: number; skipped: number; cost_usd: number }>('academy', { action: 'draft_questions', lesson_id: lessonId, count, language });
+}
+
+export async function transcribePiece(a: { lessonId: string; offset: number; pieceSeconds: number; duration: number; audio: string; language: string }) {
+  return callFunction<{ upto: number; done: boolean; pieces: number; warning: string | null }>('academy', {
+    action: 'transcribe_piece',
+    lesson_id: a.lessonId,
+    offset: a.offset,
+    piece_seconds: a.pieceSeconds,
+    duration: a.duration,
+    audio: a.audio,
+    language: a.language,
+  });
 }

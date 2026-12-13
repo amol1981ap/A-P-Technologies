@@ -3,6 +3,8 @@ export type PlayerHandle = {
   time(): number;
   playing(): boolean;
   duration(): number | null;
+  /** Jump to a second and play (chapters, "rewatch 6:10"). */
+  seek(seconds: number): void;
 };
 
 export type PlayerProps = {

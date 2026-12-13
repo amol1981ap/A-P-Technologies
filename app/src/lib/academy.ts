@@ -2,7 +2,7 @@
  * Academy helpers that need no network: YouTube links, durations, pace labels and the
  * watch tracker that turns playback into honest "from → to" reports for the server.
  */
-import type { AcademyPace } from './database.types';
+import type { AcademyAsk, AcademyBadge, AcademyPace } from './database.types';
 
 /** The 11-character video id from any YouTube link (watch, youtu.be, shorts, embed, live) or a bare id. */
 export function youtubeId(input: string): string | null {
@@ -54,17 +54,50 @@ export function watchedPct(unique: number | null | undefined, duration: number |
 }
 
 export const PACE: Record<AcademyPace, { label: string; tone: 'calm' | 'attention' | 'neutral'; rank: number }> = {
-  overdue: { label: 'Overdue', tone: 'attention', rank: 0 },
-  stalled: { label: 'Stalled', tone: 'attention', rank: 1 },
-  behind: { label: 'Behind', tone: 'attention', rank: 2 },
-  not_started: { label: 'Starts later', tone: 'neutral', rank: 3 },
-  on_track: { label: 'On track', tone: 'calm', rank: 4 },
-  ahead: { label: 'Ahead', tone: 'calm', rank: 5 },
-  done: { label: 'Completed', tone: 'calm', rank: 6 },
+  needs_help: { label: 'Needs help', tone: 'attention', rank: 0 },
+  overdue: { label: 'Overdue', tone: 'attention', rank: 1 },
+  stalled: { label: 'Stalled', tone: 'attention', rank: 2 },
+  behind: { label: 'Behind', tone: 'attention', rank: 3 },
+  not_started: { label: 'Starts later', tone: 'neutral', rank: 4 },
+  on_track: { label: 'On track', tone: 'calm', rank: 5 },
+  ahead: { label: 'Ahead', tone: 'calm', rank: 6 },
+  done: { label: 'Completed', tone: 'calm', rank: 7 },
 };
 
 export function needsAttention(p: AcademyPace) {
-  return p === 'overdue' || p === 'stalled' || p === 'behind';
+  return p === 'needs_help' || p === 'overdue' || p === 'stalled' || p === 'behind';
+}
+
+// ───────── Tests ─────────
+export const ASK_ORDER: AcademyAsk[] = ['attitude', 'skill', 'knowledge'];
+
+export const ASK_LABEL: Record<AcademyAsk, { name: string; letter: string; hint: string }> = {
+  attitude: { name: 'Attitude', letter: 'A', hint: 'How you behave in a situation' },
+  skill: { name: 'Skill', letter: 'S', hint: 'Using it on the job' },
+  knowledge: { name: 'Knowledge', letter: 'K', hint: 'Facts from the video' },
+};
+
+export const BADGE: Record<AcademyBadge, { label: string; color: string; ink: string }> = {
+  silver: { label: 'Silver', color: '#D9DDE0', ink: '#4A5258' },
+  gold: { label: 'Gold', color: '#F1D58A', ink: '#6E5310' },
+  diamond: { label: 'Diamond', color: '#BFE3F0', ink: '#1E5A6E' },
+};
+
+/** "6:10–7:05" for a part of a video (open-ended when the end is unknown). */
+export function span(from: number | null | undefined, to: number | null | undefined) {
+  if (from == null) return 'Whole video';
+  return to != null && to > from ? `${clock(from)}–${clock(to)}` : `from ${clock(from)}`;
+}
+
+/** "Tue 16 Dec, 10:38 am" for the next attempt. */
+export function whenText(iso: string) {
+  return new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+/** Seconds left on a timed test, using the server's clock (offset = server now − phone now). */
+export function secondsLeft(dueIso: string | null, offsetMs: number, nowMs = Date.now()) {
+  if (!dueIso) return null;
+  return Math.max(0, Math.floor((new Date(dueIso).getTime() - (nowMs + offsetMs)) / 1000));
 }
 
 /** Due date of each module: start date + the days of that module and every module before it. */

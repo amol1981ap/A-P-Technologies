@@ -11,6 +11,8 @@ type YTPlayer = {
   getCurrentTime(): number;
   getPlayerState(): number;
   getDuration(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  playVideo(): void;
   destroy(): void;
 };
 type YTNamespace = { Player: new (el: HTMLElement, opts: object) => YTPlayer };
@@ -54,6 +56,10 @@ export function AcademyPlayer({ url, youtubeId, startAt, onReady }: PlayerProps)
       time: () => v.currentTime,
       playing: () => !v.paused && !v.ended && v.readyState > 2,
       duration: () => (Number.isFinite(v.duration) ? v.duration : null),
+      seek: (t) => {
+        v.currentTime = Math.max(0, t);
+        void v.play().catch(() => {});
+      },
     });
     return () => v.removeEventListener('loadedmetadata', onMeta);
   }, [url, startAt]);
@@ -79,6 +85,10 @@ export function AcademyPlayer({ url, youtubeId, startAt, onReady }: PlayerProps)
         duration: () => {
           const d = player?.getDuration?.() ?? 0;
           return d > 0 ? d : null;
+        },
+        seek: (t) => {
+          player?.seekTo?.(Math.max(0, t), true);
+          player?.playVideo?.();
         },
       };
       ready(handle);

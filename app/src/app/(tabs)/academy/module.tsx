@@ -120,7 +120,7 @@ function Editor({ m }: { m: AcademyModule }) {
       </Card>
 
       <Label style={styles.section}>Test rules</Label>
-      <Notice>Tests start with the next Academy update. Set the rules now and they apply from day one.</Notice>
+      <Notice>These rules apply to the next check or test anyone starts. Results already given stay as they are.</Notice>
       <Card style={{ gap: 12 }}>
         <Body weight="semibold">After each video</Body>
         <View style={styles.grid}>

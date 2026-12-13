@@ -24,6 +24,9 @@ export default function AcademyLayout() {
       <Stack.Screen name="path" options={{ title: 'Path' }} />
       <Stack.Screen name="module" options={{ title: 'Module & rules' }} />
       <Stack.Screen name="lesson-edit" options={{ title: 'Video' }} />
+      <Stack.Screen name="questions" options={{ title: 'Questions' }} />
+      <Stack.Screen name="test" options={{ title: 'Test', gestureEnabled: false }} />
+      <Stack.Screen name="result" options={{ title: 'Result' }} />
     </Stack>
   );
 }

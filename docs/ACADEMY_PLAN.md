@@ -1,4 +1,5 @@
-> Status: Phase A (learn and track) is built: Studio, video player with honest watch time, My training, assignments with due dates, training dashboard. Phases B–D follow.
+> Status: Phase A (learn and track) is built: Studio, video player with honest watch time, My training, assignments with due dates, training dashboard.
+> Phase B (AI tests) is built: Sarvam transcription (or pasted captions), chapters, AI-drafted ASK questions with owner approval, the 5-question video check, the timed module test graded on the server, badges, targeted rewatch, lockout with owner reset, and most-missed questions. Needs `SARVAM_API_KEY` and Anthropic credit to run the AI parts. Phases C–D follow.
 
 # A P Technologies Academy: training, tests, certificates and transparency inside Control Centre
 

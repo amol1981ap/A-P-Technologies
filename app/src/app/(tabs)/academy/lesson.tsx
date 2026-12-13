@@ -1,19 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 
 import { AcademyPlayer } from '@/components/academy/player';
 import type { PlayerHandle } from '@/components/academy/player-types';
 import { Body, Button, Card, Chip, ErrorText, Header, Label, LinkRow, Loading, Meter, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { clock, watchedPct, WatchTracker } from '@/lib/academy';
-import { recordWatch, useLesson, useMyWatch, useVideoUrl } from '@/lib/academy-queries';
+import { clock, span, watchedPct, WatchTracker } from '@/lib/academy';
+import { recordWatch, useLesson, useMyWatch, usePathState, useTranscript, useVideoUrl } from '@/lib/academy-queries';
 import { useAuth } from '@/lib/auth';
-import type { AcademyLesson, AcademyWatchResult } from '@/lib/database.types';
+import type { AcademyLesson, AcademyLessonState, AcademyModule, AcademyWatchResult } from '@/lib/database.types';
 
 export default function LessonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, at } = useLocalSearchParams<{ id: string; at?: string }>();
   const { session } = useAuth();
   const me = session?.user.id;
   const q = useLesson(id);
@@ -24,6 +24,9 @@ export default function LessonScreen() {
   const w = lesson ? watch.data?.get(lesson.id) : undefined;
   const [live, setLive] = useState<AcademyWatchResult | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const player = useRef<PlayerHandle | null>(null);
+  const qc = useQueryClient();
+  const transcript = useTranscript(lesson?.id);
 
   const place = useMemo(() => {
     if (!q.data) return null;
@@ -34,6 +37,7 @@ export default function LessonScreen() {
     const li = visible.findIndex((x) => x.id === l.id);
     return { path: tree.path, module: mod, moduleNo: mi + 1, lessons: visible, next: visible[li + 1] ?? null };
   }, [q.data]);
+  const state = usePathState(place?.path.id);
 
   if (q.isLoading || watch.isLoading) return <Screen nested><Loading /></Screen>;
   if (q.error || !lesson || !place) {
@@ -49,7 +53,11 @@ export default function LessonScreen() {
   const completed = live?.completed ?? !!w?.completed_at;
   const pct = watchedPct(unique, duration);
   const need = place.module?.watch_required_pct ?? 90;
-  const startAt = !w || w.completed_at || (duration && w.last_position > duration - 10) ? 0 : w.last_position;
+  const askedAt = at != null && /^\d+$/.test(at) ? Number(at) : null;
+  const startAt = askedAt ?? (!w || w.completed_at || (duration && w.last_position > duration - 10) ? 0 : w.last_position);
+  const ls = state.data?.lessons[lesson.id];
+  const chapters = transcript.data?.chapters ?? [];
+  const seek = (s: number) => player.current?.seek(s);
 
   return (
     <Screen nested>
@@ -65,9 +73,12 @@ export default function LessonScreen() {
           lesson={lesson}
           url={video.data ?? null}
           startAt={startAt}
+          handleRef={player}
           onResult={(r) => {
             setLive(r);
             setSaveError(null);
+            // Rewatching a missed part: refresh the "parts left" list as it fills.
+            if (ls?.rewatch.length) qc.invalidateQueries({ queryKey: ['academy', 'path-state'] });
           }}
           onError={setSaveError}
         />
@@ -90,6 +101,21 @@ export default function LessonScreen() {
       </Card>
       {saveError ? <ErrorText>Your watching could not be saved: {saveError}</ErrorText> : null}
       {completed && !w?.completed_at ? <Notice>Lesson done. It now counts in your progress.</Notice> : null}
+
+      {ls && place.module ? (
+        <CheckCard lessonId={lesson.id} state={ls} module={place.module} watched={completed} need={need} onSeek={seek} />
+      ) : null}
+
+      {chapters.length ? (
+        <>
+          <Label style={{ marginTop: Spacing.two, marginLeft: Spacing.one }}>Chapters</Label>
+          <Card style={{ paddingVertical: Spacing.one }}>
+            {chapters.map((ch, i) => (
+              <LinkRow key={`${ch.s}-${i}`} first={i === 0} title={ch.title} detail={clock(ch.s)} onPress={() => seek(ch.s)} />
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {lesson.summary ? (
         <Card style={{ gap: 6 }}>
@@ -136,17 +162,18 @@ function TrackedPlayer({
   lesson,
   url,
   startAt,
+  handleRef,
   onResult,
   onError,
 }: {
   lesson: AcademyLesson;
   url: string | null;
   startAt: number;
+  handleRef: RefObject<PlayerHandle | null>;
   onResult: (r: AcademyWatchResult) => void;
   onError: (m: string) => void;
 }) {
   const qc = useQueryClient();
-  const handle = useRef<PlayerHandle | null>(null);
   // Fixed for the life of this player: refetched progress or a fresh signed link must not restart the video.
   const [src] = useState(url);
   const [start] = useState(startAt);
@@ -156,7 +183,7 @@ function TrackedPlayer({
   useEffect(() => {
     let wasDone = false;
     const tracker = new WatchTracker((r) => {
-      recordWatch(lesson.id, r.from, r.to, r.position, handle.current?.duration() ?? null)
+      recordWatch(lesson.id, r.from, r.to, r.position, handleRef.current?.duration() ?? null)
         .then((res) => {
           result(res);
           if (res.completed && !wasDone) {
@@ -167,11 +194,11 @@ function TrackedPlayer({
         .catch((e: Error) => failed(e.message));
     });
     const timer = setInterval(() => {
-      const h = handle.current;
+      const h = handleRef.current;
       if (h) tracker.sample(h.time(), h.playing());
     }, 1000);
     const flush = () => {
-      const h = handle.current;
+      const h = handleRef.current;
       if (h) tracker.flush(h.time());
     };
     const onHide = () => {
@@ -184,7 +211,7 @@ function TrackedPlayer({
       flush();
       qc.invalidateQueries({ queryKey: ['academy', 'watch'] });
     };
-  }, [lesson.id, qc]);
+  }, [lesson.id, qc, handleRef]);
 
   return (
     <AcademyPlayer
@@ -192,8 +219,71 @@ function TrackedPlayer({
       youtubeId={lesson.source === 'youtube' ? lesson.youtube_id : null}
       startAt={start}
       onReady={(h) => {
-        handle.current = h;
+        handleRef.current = h;
       }}
     />
+  );
+}
+
+/**
+ * The 5-question check under the video: opens once the video is watched, shows the last
+ * score, and after a miss lists the parts to rewatch (each plays from its start).
+ */
+function CheckCard({
+  lessonId,
+  state,
+  module,
+  watched,
+  need,
+  onSeek,
+}: {
+  lessonId: string;
+  state: AcademyLessonState;
+  module: AcademyModule;
+  watched: boolean;
+  need: number;
+  onSeek: (s: number) => void;
+}) {
+  if (state.questions === 0) return null;
+  const n = Math.min(state.questions, module.check_questions);
+  const open = state.rewatch.filter((r) => r.watched < 0.9 * Math.max(1, r.to - r.from));
+  const last = state.check_last;
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Body weight="semibold" style={{ flex: 1 }}>Video check</Body>
+        {state.check_passed ? <Chip>Passed</Chip> : last ? <Chip tone="attention">{`Last try ${last.score}/${last.max}`}</Chip> : null}
+      </View>
+      {state.check_passed ? (
+        <>
+          <Body muted size={13}>{last ? `You scored ${last.score} of ${last.max}.` : 'Done.'}</Body>
+          {last ? (
+            <Button label="See result" variant="secondary" size="small" onPress={() => router.push({ pathname: '/academy/result', params: { attempt: last.attempt_id } })} />
+          ) : null}
+        </>
+      ) : open.length ? (
+        <>
+          <Body>Rewatch these parts, then the check opens again with fresh questions.</Body>
+          {open.map((r, i) => (
+            <Pressable key={`${r.from}-${i}`} onPress={() => onSeek(r.from)} style={({ pressed }) => ({ gap: 6, opacity: pressed ? 0.6 : 1 })}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Body weight="medium" style={{ flex: 1 }}>{span(r.from, r.to)}</Body>
+                <Chip tone="neutral">{`Play from ${clock(r.from)}`}</Chip>
+              </View>
+              <View style={{ flexDirection: 'row' }}>
+                <Meter value={Math.min(1, r.watched / Math.max(1, r.to - r.from))} marker={0.9} />
+              </View>
+            </Pressable>
+          ))}
+        </>
+      ) : watched ? (
+        <>
+          <Body muted size={13}>{`${n} questions from this video. Pass at ${Math.ceil((module.check_pass * n) / Math.max(1, module.check_questions))} right. No time limit.`}</Body>
+          <Button label={`Take the ${n}-question check`} onPress={() => router.push({ pathname: '/academy/test', params: { lesson: lessonId } })} />
+        </>
+      ) : (
+        <Body muted size={13}>{`Opens when you have watched ${need}% of the video.`}</Body>
+      )}
+    </Card>
   );
 }

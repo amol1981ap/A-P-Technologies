@@ -3,7 +3,7 @@
  * for YouTube links (it posts time / playing / length back once a second).
  */
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
@@ -25,6 +25,10 @@ function FilePlayer({ url, startAt, onReady }: PlayerProps & { url: string }) {
       time: () => player.currentTime,
       playing: () => player.playing,
       duration: () => (player.duration > 0 ? player.duration : null),
+      seek: (t) => {
+        player.currentTime = Math.max(0, t);
+        player.play();
+      },
     });
   }, [player]);
   return (
@@ -52,18 +56,24 @@ function onYouTubeIframeAPIReady(){
 
 function YouTubePlayer({ youtubeId, startAt, onReady }: PlayerProps) {
   const state = useRef({ t: startAt, p: false, d: 0 });
+  const web = useRef<ComponentRef<typeof WebView> | null>(null);
   const ready = useEffectEvent((h: PlayerHandle) => onReady(h));
   useEffect(() => {
     ready({
       time: () => state.current.t,
       playing: () => state.current.p,
       duration: () => (state.current.d > 0 ? state.current.d : null),
+      seek: (t) => {
+        const at = Math.max(0, Math.floor(t));
+        web.current?.injectJavaScript(`player&&player.seekTo&&(player.seekTo(${at},true),player.playVideo());true;`);
+      },
     });
   }, []);
   if (!youtubeId) return <View style={frame} />;
   return (
     <View style={frame}>
       <WebView
+        ref={web}
         source={{ html: youtubePage(youtubeId, startAt), baseUrl: 'https://www.youtube.com' }}
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}

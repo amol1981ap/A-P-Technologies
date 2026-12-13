@@ -2,7 +2,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Body, Button, Card, ErrorText, Field, Header, Loading, Notice, Screen, Segmented } from '@/components/ui';
+import { TranscriptPanel } from '@/components/academy/transcript-panel';
+import { Body, Button, Card, Chip, ErrorText, Field, Header, Label, LinkRow, Loading, Notice, Screen, Segmented } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { clock, parseClock, youtubeId } from '@/lib/academy';
 import {
   readVideoDuration,
@@ -11,6 +13,7 @@ import {
   useDeleteLesson,
   useLesson,
   useLessonCount,
+  useQuestionCounts,
   useSaveLesson,
   type PickedVideo,
 } from '@/lib/academy-queries';
@@ -54,6 +57,8 @@ function Editor({ lesson, moduleId, nextSort }: { lesson: AcademyLesson | null; 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
+  const counts = useQuestionCounts(lesson ? [lesson.id] : []);
+  const qc = lesson ? counts.data?.get(lesson.id) : undefined;
 
   const pick = async () => {
     setError(null);
@@ -174,6 +179,21 @@ function Editor({ lesson, moduleId, nextSort }: { lesson: AcademyLesson | null; 
       <Button label={lesson ? 'Save video' : 'Add video'} onPress={submit} busy={!!busy} />
       {lesson ? (
         <>
+          <Label style={{ marginTop: Spacing.three, marginLeft: Spacing.one }}>Transcript and questions</Label>
+          <TranscriptPanel lesson={lesson} />
+          <Card style={{ paddingVertical: Spacing.one }}>
+            <LinkRow
+              first
+              title="Questions for this video"
+              detail={
+                qc
+                  ? `${qc.approved} approved${qc.draft ? ` · ${qc.draft} waiting for your review` : ''}`
+                  : 'Draft them with AI from the transcript, or write your own'
+              }
+              right={qc?.draft ? <Chip tone="attention">{`${qc.draft} to review`}</Chip> : null}
+              onPress={() => router.push({ pathname: '/academy/questions', params: { lesson: lesson.id } })}
+            />
+          </Card>
           <Button label="Watch it" variant="secondary" onPress={() => router.push({ pathname: '/academy/lesson', params: { id: lesson.id } })} />
           <Button
             label={sure ? 'Tap again: delete the video and everyone’s progress on it' : 'Delete video'}

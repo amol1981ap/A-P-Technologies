@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Header, Label, Loading, Meter, Row, Screen } from '@/components/ui';
+import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Header, Label, LinkRow, Loading, Meter, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { hoursText, needsAttention, PACE, shortDate } from '@/lib/academy';
-import { useActivity, useAcademyPaths, useModuleTime, useProgress } from '@/lib/academy-queries';
+import { ASK_LABEL, clock, hoursText, needsAttention, PACE, shortDate } from '@/lib/academy';
+import { useActivity, useAcademyPaths, useMissedQuestions, useModuleTime, useProgress, useResetTest } from '@/lib/academy-queries';
 import { useAuth } from '@/lib/auth';
 import { daysSince } from '@/lib/calc';
 import type { AcademyProgressRow } from '@/lib/database.types';
@@ -16,6 +16,7 @@ export default function TrainingDashboard() {
   const time = useModuleTime();
   const week = useActivity(7);
   const paths = useAcademyPaths();
+  const missed = useMissedQuestions();
   const wide = useWindowDimensions().width >= 760;
 
   const rows = useMemo(
@@ -34,10 +35,12 @@ export default function TrainingDashboard() {
       {progress.error ? <ErrorText>{(progress.error as Error).message}</ErrorText> : null}
 
       <View style={styles.tiles}>
-        <Tile label="People learning" value={String(new Set(rows.map((r) => r.person_id)).size)} />
-        <Tile label="On track or ahead" value={String(onTrack.length)} />
-        <Tile label="Need attention" value={String(attention.length)} attention={attention.length > 0} />
-        <Tile label="Hours learned this week" value={hoursText(week.data?.total)} />
+        <Tile wide={wide} label="People learning" value={String(new Set(rows.map((r) => r.person_id)).size)} />
+        <Tile wide={wide} label="On track or ahead" value={String(onTrack.length)} />
+        <Tile wide={wide} label="Need attention" value={String(attention.length)} attention={attention.length > 0} />
+        <Tile wide={wide} label="Hours learned this week" value={hoursText(week.data?.total)} />
+        <Tile wide={wide} label="Tests passed" value={String(rows.reduce((n, r) => n + (r.tests_passed ?? 0), 0))} />
+        <Tile wide={wide} label="Average test score" value={avgScore(rows)} />
       </View>
 
       {progress.data && rows.length === 0 ? (
@@ -53,7 +56,28 @@ export default function TrainingDashboard() {
             ))}
           </Card>
           <Body muted size={12} style={{ marginLeft: Spacing.one }}>
-            Behind: 10 points below where they should be by today. Stalled: nothing watched for 3 days. Overdue: a module’s due date has passed.
+            Needs help: a test is locked after all attempts, or two tests failed. Behind: 10 points below where they should be by today. Stalled: nothing watched for 3 days. Overdue: a module’s due date has passed.
+          </Body>
+        </>
+      ) : null}
+
+      {missed.data && missed.data.length ? (
+        <>
+          <Label style={styles.section}>Most-missed questions</Label>
+          <Card style={{ paddingVertical: Spacing.one }}>
+            {missed.data.map((m, i) => (
+              <LinkRow
+                key={m.question_id}
+                first={i === 0}
+                title={m.prompt}
+                detail={`${m.lesson_title}${m.source_start != null ? ` at ${clock(m.source_start)}` : ''} · ${ASK_LABEL[m.ask].name} · wrong ${m.wrong} of ${m.asked}`}
+                right={<Chip tone={m.wrong / Math.max(1, m.asked) >= 0.5 ? 'attention' : 'neutral'}>{`${Math.round((100 * m.wrong) / Math.max(1, m.asked))}%`}</Chip>}
+                onPress={isOwner ? () => router.push({ pathname: '/academy/questions', params: { lesson: m.lesson_id } }) : undefined}
+              />
+            ))}
+          </Card>
+          <Body muted size={12} style={{ marginLeft: Spacing.one }}>
+            When many people miss the same question, that part of the video may need explaining better, or the question may be unclear.
           </Body>
         </>
       ) : null}
@@ -104,9 +128,9 @@ export default function TrainingDashboard() {
   );
 }
 
-function Tile({ label, value, attention }: { label: string; value: string; attention?: boolean }) {
+function Tile({ label, value, attention, wide }: { label: string; value: string; attention?: boolean; wide?: boolean }) {
   return (
-    <Card style={styles.tile}>
+    <Card style={[styles.tile, wide && { flexBasis: '30%' }]}>
       <Body muted size={13}>{label}</Body>
       <BigNumber tone={attention ? 'attention' : undefined}>{value}</BigNumber>
     </Card>
@@ -119,6 +143,9 @@ function PersonRow({ r, first, wide, week }: { r: AcademyProgressRow; first: boo
   const detail = [
     r.current_module ? `Now: ${r.current_module}${r.current_module_due ? ` · due ${shortDate(r.current_module_due)}` : ''}` : r.status === 'done' ? 'All videos watched' : null,
     `${hoursText(r.learning_seconds)} learned · ${hoursText(week)} this week`,
+    r.tests_passed || r.failed_tests
+      ? `Tests ${r.tests_passed}/${r.modules_total} passed${r.avg_score != null ? ` · average ${r.avg_score}` : ''}${r.failed_tests ? ` · ${r.failed_tests} failed ${r.failed_tests === 1 ? 'try' : 'tries'}` : ''}`
+      : null,
     idle == null ? 'Not started' : idle === 0 ? 'Active today' : `Last active ${idle} day${idle === 1 ? '' : 's'} ago`,
   ].filter(Boolean);
   return (
@@ -135,9 +162,43 @@ function PersonRow({ r, first, wide, week }: { r: AcademyProgressRow; first: boo
           </Body>
         </View>
         <Body muted size={12}>{wide ? detail.join('   ·   ') : detail.join('\n')}</Body>
+        {r.locked_module_id ? <Unlock r={r} /> : null}
       </View>
       <Chip tone={pace.tone}>{pace.label}</Chip>
     </Row>
+  );
+}
+
+function avgScore(rows: AcademyProgressRow[]) {
+  const scored = rows.filter((r) => r.avg_score != null);
+  if (!scored.length) return '—';
+  return String(Math.round(scored.reduce((s, r) => s + r.avg_score!, 0) / scored.length));
+}
+
+/** A module test locked after all attempts: talk with the person, then open it again. */
+function Unlock({ r }: { r: AcademyProgressRow }) {
+  const reset = useResetTest();
+  const [asked, setAsked] = useState(false);
+  return (
+    <View style={{ gap: 8, marginTop: 4 }}>
+      <Body size={13}>{`${r.locked_module ?? 'A module'} test is locked after all attempts.`}</Body>
+      {asked ? (
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Button
+            label="Yes, open the test again"
+            size="small"
+            busy={reset.isPending}
+            onPress={() => reset.mutate({ person_id: r.person_id, module_id: r.locked_module_id!, note: 'Opened again after a talk' })}
+          />
+          <Button label="Not now" size="small" variant="secondary" onPress={() => setAsked(false)} />
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          <Button label="Talked with them · open test again" size="small" variant="secondary" onPress={() => setAsked(true)} />
+        </View>
+      )}
+      {reset.error ? <ErrorText>{(reset.error as Error).message}</ErrorText> : null}
+    </View>
   );
 }
 

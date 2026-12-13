@@ -529,7 +529,7 @@ export type AcademyWatch = {
 
 export type AcademyActivity = { person_id: string; day: string; seconds: number };
 
-export type AcademyPace = 'done' | 'not_started' | 'overdue' | 'stalled' | 'behind' | 'ahead' | 'on_track';
+export type AcademyPace = 'done' | 'not_started' | 'needs_help' | 'overdue' | 'stalled' | 'behind' | 'ahead' | 'on_track';
 
 export type AcademyProgressRow = {
   assignment_id: string;
@@ -548,6 +548,12 @@ export type AcademyProgressRow = {
   current_module: string | null;
   current_module_due: string | null;
   status: AcademyPace;
+  modules_total: number;
+  tests_passed: number;
+  avg_score: number | null;
+  failed_tests: number;
+  locked_module_id: string | null;
+  locked_module: string | null;
 };
 
 export type AcademyModuleTime = {
@@ -559,7 +565,127 @@ export type AcademyModuleTime = {
   median_hours: number | null;
 };
 
-export type AcademyWatchResult = { unique_seconds: number; duration_seconds: number | null; counted: number; completed: boolean };
+export type AcademyWatchResult = {
+  unique_seconds: number;
+  duration_seconds: number | null;
+  counted: number;
+  completed: boolean;
+  rewatch_open?: number;
+};
+
+// Phase B: transcripts, the ASK question bank, checks and tests.
+export type AcademyAsk = 'attitude' | 'skill' | 'knowledge';
+export type AcademyBadge = 'silver' | 'gold' | 'diamond';
+export type AcademySegment = { s: number; e: number | null; t: string };
+export type AcademyChapter = { s: number; title: string };
+
+export type AcademyTranscript = {
+  lesson_id: string;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  source: 'sarvam' | 'captions' | 'typed' | null;
+  language: string | null;
+  job_id: string | null;
+  segments: AcademySegment[];
+  chapters: AcademyChapter[];
+  text: string;
+  error: string | null;
+  updated_at: string;
+};
+
+export type AcademyQuestionStatus = 'draft' | 'approved' | 'rejected';
+
+export type AcademyQuestion = {
+  id: string;
+  lesson_id: string;
+  ask: AcademyAsk;
+  prompt: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  source_start: number | null;
+  source_end: number | null;
+  explanation: string;
+  status: AcademyQuestionStatus;
+  origin: 'ai' | 'owner';
+  created_at: string;
+  updated_at: string;
+};
+
+export type AcademyOption = { id: string; question_id: string; label: string; points: number; sort: number };
+
+/** What staff get when a check or test opens: text and choices, never the marks. */
+export type AcademyAttemptPayload = {
+  attempt_id: string;
+  kind: 'check' | 'test';
+  module_id: string;
+  lesson_id: string | null;
+  started_at: string;
+  due_at: string | null;
+  now: string;
+  questions: { id: string; prompt: string; ask: AcademyAsk; chosen: string | null; options: { id: string; label: string }[] }[];
+};
+
+export type AcademyTestRecord = { attempts_used: number; max_attempts: number; locked: boolean; next_at: string | null };
+
+export type AcademyResult = {
+  attempt_id: string;
+  kind: 'check' | 'test';
+  module_id: string;
+  lesson_id: string | null;
+  submitted_at: string;
+  score: number;
+  max_score: number;
+  passed: boolean;
+  badge: AcademyBadge | null;
+  ask: Partial<Record<AcademyAsk, { got: number; max: number; weight: number }>>;
+  pass_mark: number;
+  check_pass: number;
+  check_questions: number;
+  missed: { lesson_id: string; lesson_title: string; start: number | null; end: number | null; ask: AcademyAsk }[];
+  record: AcademyTestRecord | null;
+};
+
+export type AcademyLessonState = {
+  questions: number;
+  check_passed: boolean;
+  check_last: { attempt_id: string; score: number; max: number; passed: boolean; at: string } | null;
+  rewatch: { from: number; to: number; watched: number }[];
+};
+
+export type AcademyModuleState = {
+  questions: number;
+  passed: boolean;
+  best: number | null;
+  badge: AcademyBadge | null;
+  last: { attempt_id: string; score: number; passed: boolean; at: string } | null;
+  open_attempt: string | null;
+  rewatch_open: number;
+  record: AcademyTestRecord;
+};
+
+export type AcademyPathState = { lessons: Record<string, AcademyLessonState>; modules: Record<string, AcademyModuleState> };
+
+export type AcademyMissedQuestion = {
+  question_id: string;
+  prompt: string;
+  ask: AcademyAsk;
+  lesson_id: string;
+  lesson_title: string;
+  source_start: number | null;
+  asked: number;
+  wrong: number;
+};
+
+export type AcademyQuestionInput = {
+  id?: string;
+  lesson_id?: string;
+  ask: AcademyAsk;
+  prompt: string;
+  difficulty?: 'easy' | 'medium' | 'hard';
+  source_start: number | null;
+  source_end: number | null;
+  explanation: string;
+  status?: AcademyQuestionStatus;
+  options: { label: string; points: number }[];
+};
 
 export type Database = {
   public: {
@@ -601,6 +727,9 @@ export type Database = {
       academy_assignments: Table<AcademyAssignment, Pick<AcademyAssignment, 'path_id' | 'person_id'> & Partial<Pick<AcademyAssignment, 'start_date'>>>;
       academy_watch: Table<AcademyWatch, never>;
       academy_activity: Table<AcademyActivity, never>;
+      academy_transcripts: Table<AcademyTranscript, Pick<AcademyTranscript, 'lesson_id'> & Partial<Omit<AcademyTranscript, 'lesson_id' | 'updated_at'>>>;
+      academy_questions: Table<AcademyQuestion, never, Partial<Pick<AcademyQuestion, 'status'>>>;
+      academy_options: Table<AcademyOption, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -637,6 +766,16 @@ export type Database = {
       };
       academy_progress: { Args: Record<string, never>; Returns: AcademyProgressRow[] };
       academy_module_time: { Args: Record<string, never>; Returns: AcademyModuleTime[] };
+      academy_start_check: { Args: { p_lesson: string }; Returns: AcademyAttemptPayload };
+      academy_start_test: { Args: { p_module: string }; Returns: AcademyAttemptPayload };
+      academy_answer: { Args: { p_attempt: string; p_question: string; p_option: string | null }; Returns: undefined };
+      academy_submit: { Args: { p_attempt: string; p_answers?: Record<string, string | null> | null }; Returns: AcademyResult };
+      academy_attempt_result: { Args: { p_attempt: string }; Returns: AcademyResult };
+      academy_path_state: { Args: { p_path: string }; Returns: AcademyPathState | null };
+      academy_save_question: { Args: { p: AcademyQuestionInput }; Returns: string };
+      academy_reset: { Args: { p_person: string; p_module: string; p_note?: string }; Returns: undefined };
+      academy_can_edit: { Args: { p_lesson: string }; Returns: boolean };
+      academy_missed_questions: { Args: { p_limit?: number }; Returns: AcademyMissedQuestion[] };
     };
     Enums: {
       app_role: AppRole;
