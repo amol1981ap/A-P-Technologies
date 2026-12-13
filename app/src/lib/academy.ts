@@ -1,0 +1,138 @@
+/**
+ * Academy helpers that need no network: YouTube links, durations, pace labels and the
+ * watch tracker that turns playback into honest "from → to" reports for the server.
+ */
+import type { AcademyPace } from './database.types';
+
+/** The 11-character video id from any YouTube link (watch, youtu.be, shorts, embed, live) or a bare id. */
+export function youtubeId(input: string): string | null {
+  const s = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  const m =
+    s.match(/[?&]v=([A-Za-z0-9_-]{11})/) ??
+    s.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ??
+    s.match(/youtube(?:-nocookie)?\.com\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+/** 754 → "12:34", 3725 → "1:02:05". */
+export function clock(seconds: number | null | undefined) {
+  if (seconds == null || !Number.isFinite(seconds)) return '';
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** "12:34" or "1:02:05" or "95" → seconds; null when it can't be read. */
+export function parseClock(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null;
+  return t.split(':').reduce((acc, part) => acc * 60 + Number(part), 0);
+}
+
+/** "18 Dec" this year, "18 Dec 2027" otherwise. */
+export function shortDate(isoDay: string) {
+  const d = new Date(`${isoDay}T00:00:00`);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-IN', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Learning time in words: 0 → "0 min", 2700 → "45 min", 5400 → "1.5 h". */
+export function hoursText(seconds: number | null | undefined) {
+  const s = seconds ?? 0;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  const h = s / 3600;
+  return `${h >= 10 ? Math.round(h) : Math.round(h * 10) / 10} h`;
+}
+
+export function watchedPct(unique: number | null | undefined, duration: number | null | undefined) {
+  if (!duration || !unique) return 0;
+  return Math.min(100, Math.floor((100 * unique) / duration));
+}
+
+export const PACE: Record<AcademyPace, { label: string; tone: 'calm' | 'attention' | 'neutral'; rank: number }> = {
+  overdue: { label: 'Overdue', tone: 'attention', rank: 0 },
+  stalled: { label: 'Stalled', tone: 'attention', rank: 1 },
+  behind: { label: 'Behind', tone: 'attention', rank: 2 },
+  not_started: { label: 'Starts later', tone: 'neutral', rank: 3 },
+  on_track: { label: 'On track', tone: 'calm', rank: 4 },
+  ahead: { label: 'Ahead', tone: 'calm', rank: 5 },
+  done: { label: 'Completed', tone: 'calm', rank: 6 },
+};
+
+export function needsAttention(p: AcademyPace) {
+  return p === 'overdue' || p === 'stalled' || p === 'behind';
+}
+
+/** Due date of each module: start date + the days of that module and every module before it. */
+export function moduleDueDates(startIso: string, days: number[]) {
+  const [y, m, d] = startIso.split('-').map(Number);
+  let total = 0;
+  return days.map((n) => {
+    total += n;
+    const dt = new Date(Date.UTC(y, m - 1, d + total));
+    return dt.toISOString().slice(0, 10);
+  });
+}
+
+export type WatchReport = { from: number; to: number; position: number };
+
+/**
+ * Turns one-second samples of the player into reports of continuous normal playback.
+ * A stretch ends when the viewer pauses or jumps (seek); it is reported at once, and an open
+ * stretch is reported every `everySeconds`. The server still checks every report against the
+ * clock, so this only has to be honest, not tamper-proof.
+ */
+export class WatchTracker {
+  private start: number | null = null;
+  private end = 0;
+  private sinceReport = 0;
+
+  constructor(
+    private readonly send: (r: WatchReport) => void,
+    private readonly everySeconds = 15,
+  ) {}
+
+  /** Call about once a second with the player's time (seconds) and whether it is playing. */
+  sample(time: number, playing: boolean) {
+    if (!Number.isFinite(time)) return;
+    if (!playing) {
+      this.flush(time);
+      return;
+    }
+    if (this.start == null) {
+      this.start = time;
+      this.end = time;
+      return;
+    }
+    const step = time - this.end;
+    if (step < -0.5 || step > 2.5) {
+      // Jumped: report what came before the jump, start again here.
+      this.flush(this.end);
+      this.start = time;
+      this.end = time;
+      return;
+    }
+    this.end = Math.max(this.end, time);
+    this.sinceReport += 1;
+    if (this.sinceReport >= this.everySeconds) {
+      const at = this.end;
+      this.flush(at);
+      this.start = at;
+      this.end = at;
+    }
+  }
+
+  /** Report the open stretch (pause, end, leaving the screen). */
+  flush(position: number) {
+    if (this.start != null && this.end - this.start >= 1) {
+      this.send({ from: Math.floor(this.start), to: Math.ceil(this.end), position: Math.floor(position) });
+    }
+    this.start = null;
+    this.end = 0;
+    this.sinceReport = 0;
+  }
+}

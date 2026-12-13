@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 
 import { Sidebar } from '@/components/sidebar';
 import { SIDEBAR_MIN_WIDTH } from '@/constants/nav';
-import { tabsFor } from '@/constants/tabs';
+import { inBar, tabsFor } from '@/constants/tabs';
 import { FontFamily, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
@@ -14,7 +14,7 @@ export default function AppTabs() {
   const wide = useWindowDimensions().width >= SIDEBAR_MIN_WIDTH;
   const triggers = tabsFor(role).map((t) => (
     <TabTrigger key={t.name} name={t.name} href={t.href} asChild>
-      <TabButton>{t.label}</TabButton>
+      <TabButton hidden={!inBar(t, role)}>{t.label}</TabButton>
     </TabTrigger>
   ));
   if (wide) {
@@ -45,7 +45,7 @@ function HiddenTabList(props: TabListProps) {
   return <View {...props} style={{ display: 'none' }} />;
 }
 
-export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+export function TabButton({ children, isFocused, hidden, ...props }: TabTriggerSlotProps & { hidden?: boolean }) {
   const c = useTheme();
   const narrow = useWindowDimensions().width < 640;
   // The slot's ref is typed for a View; Pressable doesn't need it here.
@@ -56,6 +56,7 @@ export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps
       style={({ pressed }) => [
         styles.tabButton,
         narrow && styles.tabButtonNarrow,
+        hidden && { display: 'none' },
         { backgroundColor: isFocused ? c.primary : 'transparent' },
         pressed && styles.pressed,
       ]}>

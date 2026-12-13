@@ -445,6 +445,122 @@ export type BrainLog = {
   created_at: string;
 };
 
+// ───────── Academy ─────────
+export type AcademyPath = {
+  id: string;
+  title: string;
+  position: string;
+  description: string;
+  manager_id: string | null;
+  active: boolean;
+  sort: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AcademyRetryRule = 'missed_parts' | 'module';
+
+export type AcademyModule = {
+  id: string;
+  path_id: string;
+  title: string;
+  description: string;
+  sort: number;
+  days_to_complete: number;
+  watch_required_pct: number;
+  check_questions: number;
+  check_pass: number;
+  test_questions: number;
+  pass_mark: number;
+  weight_attitude: number;
+  weight_skill: number;
+  weight_knowledge: number;
+  max_attempts: number;
+  cooldown_hours: number;
+  time_limit_min: number;
+  retry_rule: AcademyRetryRule;
+  silver_min: number;
+  gold_min: number;
+  diamond_min: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AcademyLessonSource = 'upload' | 'youtube';
+export type AcademyLessonStatus = 'draft' | 'live';
+
+export type AcademyLesson = {
+  id: string;
+  module_id: string;
+  title: string;
+  summary: string;
+  sort: number;
+  source: AcademyLessonSource;
+  storage_path: string | null;
+  youtube_id: string | null;
+  duration_seconds: number | null;
+  status: AcademyLessonStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AcademyAssignment = {
+  id: string;
+  path_id: string;
+  person_id: string;
+  start_date: string;
+  assigned_by: string | null;
+  created_at: string;
+};
+
+export type AcademyWatch = {
+  person_id: string;
+  lesson_id: string;
+  /** Postgres multirange text, e.g. "{[0,40),[60,90)}". */
+  watched: string;
+  unique_seconds: number;
+  learning_seconds: number;
+  last_position: number;
+  last_report_at: string | null;
+  started_at: string;
+  completed_at: string | null;
+  updated_at: string;
+};
+
+export type AcademyActivity = { person_id: string; day: string; seconds: number };
+
+export type AcademyPace = 'done' | 'not_started' | 'overdue' | 'stalled' | 'behind' | 'ahead' | 'on_track';
+
+export type AcademyProgressRow = {
+  assignment_id: string;
+  path_id: string;
+  path_title: string;
+  person_id: string;
+  full_name: string;
+  start_date: string;
+  due_date: string;
+  lessons_total: number;
+  lessons_done: number;
+  pct: number;
+  expected_pct: number;
+  learning_seconds: number;
+  last_active: string | null;
+  current_module: string | null;
+  current_module_due: string | null;
+  status: AcademyPace;
+};
+
+export type AcademyModuleTime = {
+  module_id: string;
+  path_id: string;
+  title: string;
+  finished: number;
+  avg_hours: number | null;
+  median_hours: number | null;
+};
+
+export type AcademyWatchResult = { unique_seconds: number; duration_seconds: number | null; counted: number; completed: boolean };
+
 export type Database = {
   public: {
     Tables: {
@@ -479,6 +595,12 @@ export type Database = {
       brain_profile: Table<BrainProfile, never, Pick<BrainProfile, 'profile' | 'updated_by'>>;
       lead_reads: Table<LeadRead, never>;
       brain_log: Table<BrainLog, never>;
+      academy_paths: Table<AcademyPath, Pick<AcademyPath, 'title'> & Partial<Pick<AcademyPath, 'position' | 'description' | 'manager_id' | 'active' | 'sort'>>>;
+      academy_modules: Table<AcademyModule, Pick<AcademyModule, 'path_id' | 'title'> & Partial<Omit<AcademyModule, 'id' | 'path_id' | 'title' | 'created_at' | 'updated_at'>>>;
+      academy_lessons: Table<AcademyLesson, Pick<AcademyLesson, 'module_id' | 'title' | 'source'> & Partial<Pick<AcademyLesson, 'summary' | 'sort' | 'storage_path' | 'youtube_id' | 'duration_seconds' | 'status'>>>;
+      academy_assignments: Table<AcademyAssignment, Pick<AcademyAssignment, 'path_id' | 'person_id'> & Partial<Pick<AcademyAssignment, 'start_date'>>>;
+      academy_watch: Table<AcademyWatch, never>;
+      academy_activity: Table<AcademyActivity, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -509,6 +631,12 @@ export type Database = {
         Args: { p_missed?: MissedFollowUp[]; p_note?: string | null };
         Returns: string;
       };
+      academy_record_watch: {
+        Args: { p_lesson: string; p_from: number; p_to: number; p_position: number; p_duration?: number | null };
+        Returns: AcademyWatchResult;
+      };
+      academy_progress: { Args: Record<string, never>; Returns: AcademyProgressRow[] };
+      academy_module_time: { Args: Record<string, never>; Returns: AcademyModuleTime[] };
     };
     Enums: {
       app_role: AppRole;
