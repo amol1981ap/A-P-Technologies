@@ -416,6 +416,35 @@ export type Task = {
   updated_at: string;
 };
 
+/** Business Brain (see docs/BUSINESS_BRAIN.md). */
+export type BrainProfile = { id: number; profile: string; updated_at: string; updated_by: string | null };
+export type LeadHeat = 'hot' | 'warm' | 'cold';
+export type LeadRead = {
+  lead_id: string;
+  heat: LeadHeat;
+  summary: string;
+  buying_signals: string[];
+  objections: string[];
+  next_step: string;
+  next_step_in_days: number;
+  risk: 'low' | 'medium' | 'high';
+  model: string;
+  read_at: string;
+};
+export type BrainLog = {
+  id: number;
+  user_id: string;
+  kind: 'ask' | 'brief' | 'analyse';
+  question: string | null;
+  answer: string | null;
+  tools: string[];
+  model: string | null;
+  cost_usd: number;
+  ms: number | null;
+  ok: boolean;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -447,6 +476,9 @@ export type Database = {
       lead_stage_changes: Table<LeadStageChange, never>;
       daily_reports: Table<DailyReport, never>;
       parties: Table<Party, Pick<Party, 'name'> & Partial<Omit<Party, 'id' | 'created_at' | 'updated_at' | 'created_by'>>>;
+      brain_profile: Table<BrainProfile, never, Pick<BrainProfile, 'profile' | 'updated_by'>>;
+      lead_reads: Table<LeadRead, never>;
+      brain_log: Table<BrainLog, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };

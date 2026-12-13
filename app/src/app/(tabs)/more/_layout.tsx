@@ -28,6 +28,8 @@ export default function MoreLayout() {
       <Stack.Screen name="task" options={{ title: 'Task' }} />
       <Stack.Screen name="day-report" options={{ title: 'Day report' }} />
       <Stack.Screen name="day-reports" options={{ title: 'Day reports' }} />
+      <Stack.Screen name="brain" options={{ title: 'Business Brain' }} />
+      <Stack.Screen name="brain-profile" options={{ title: 'Brain profile' }} />
     </Stack>
   );
 }

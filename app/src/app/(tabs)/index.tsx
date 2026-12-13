@@ -10,6 +10,7 @@ import { addDaysIso, formatInr, formatNum, isPriced, totals } from '@/lib/calc';
 import { followUpState } from '@/lib/followups';
 import { useDespatches, useFinishedStock, useOrders, useProductionEntries, useRawStock } from '@/lib/ops-queries';
 import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
+import { AskBrainButton } from '@/components/brain';
 import { useCalling } from '@/components/calling';
 import { MyTasks } from '@/components/my-tasks';
 import { MAIN_STAGES, SALES, STAGE_LABEL, formatDay, monthStart, salesDay, weekStart } from '@/constants/sales';
@@ -60,7 +61,7 @@ function DespatchToday({ firstName }: { firstName: string }) {
   const open = (data ?? []).filter((d) => d.despatch.status !== 'delivered');
   return (
     <Screen>
-      <Header eyebrow={todayLabel()} title={`${greeting()}, ${firstName}`} />
+      <Header eyebrow={todayLabel()} title={`${greeting()}, ${firstName}`} right={<AskBrainButton />} />
       <Label style={{ marginLeft: Spacing.one }}>To deliver · {open.length}</Label>
       {isLoading ? <Loading /> : null}
       {!isLoading && open.length === 0 ? <Empty title="Nothing to deliver" detail="New despatches from the owner will appear here." /> : null}
@@ -94,7 +95,7 @@ function FactoryToday({ firstName }: { firstName: string }) {
   const lowRaw = (raw.data ?? []).filter((r) => r.low);
   return (
     <Screen>
-      <Header eyebrow={todayLabel()} title={`${greeting()}, ${firstName}`} />
+      <Header eyebrow={todayLabel()} title={`${greeting()}, ${firstName}`} right={<AskBrainButton />} />
       <Card style={{ gap: Spacing.three }}>
         <Body weight="semibold" size={16}>{done ? 'Production entered today' : 'Production not entered yet'}</Body>
         <Body muted>{done ? `${formatNum((entries.data ?? []).reduce((s, e) => s + e.good_m, 0))} m made today.` : 'Enter what the line made once the shift is done.'}</Body>
@@ -306,7 +307,7 @@ function SalesToday({ firstName }: { firstName: string }) {
 
   return (
     <Screen>
-      <Header eyebrow={isOwner ? `Owner view · ${todayLabel()}` : todayLabel()} title={isOwner ? 'Business today' : `${greeting()}, ${firstName}`} />
+      <Header eyebrow={isOwner ? `Owner view · ${todayLabel()}` : todayLabel()} title={isOwner ? 'Business today' : `${greeting()}, ${firstName}`} right={<AskBrainButton />} />
 
       {isOwner ? <SetupCard /> : null}
       {isOwner ? <OwnerBusiness pipeline={view.pipeline} /> : null}

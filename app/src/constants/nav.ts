@@ -23,7 +23,10 @@ const OWNER: AppRole[] = ['owner'];
 export const NAV: NavGroup[] = [
   {
     label: 'Overview',
-    items: [{ label: 'Today', path: '/', roles: ALL }],
+    items: [
+      { label: 'Today', path: '/', roles: ALL },
+      { label: 'Business Brain', path: '/more/brain', roles: ALL },
+    ],
   },
   {
     label: 'Sales',
@@ -73,6 +76,7 @@ export const NAV: NavGroup[] = [
       { label: 'Products & rates', path: '/more/products', roles: ALL },
       { label: 'Parties', path: '/more/parties', roles: ['owner', 'sales', 'despatch'], also: ['/more/party'] },
       { label: 'Company details', path: '/more/company', roles: ALL },
+      { label: 'Brain profile', path: '/more/brain-profile', roles: OWNER },
       { label: 'Change password', path: '/more/password', roles: ALL },
     ],
   },

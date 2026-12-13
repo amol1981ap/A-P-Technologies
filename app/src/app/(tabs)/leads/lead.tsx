@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, View } from 'react-native';
 
 import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
+import { LeadReadCard } from '@/components/brain';
 import { useCalling } from '@/components/calling';
 import { MoveDialog } from '@/components/lead-board';
 import { OUTCOME_LABEL, STAGE_LABEL, dialNumber, formatDay, formatDuration, salesDay } from '@/constants/sales';
@@ -153,6 +154,8 @@ function LeadForm({ existing }: { existing: Lead | null }) {
           {!closed && myQuotes.length === 0 ? <Button label="Create quote" onPress={startQuote} busy={createQuote.isPending} /> : null}
         </Card>
       ) : null}
+
+      {existing ? <LeadReadCard leadId={existing.id} /> : null}
 
       {myQuotes.length > 0 ? (
         <>

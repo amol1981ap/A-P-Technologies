@@ -41,3 +41,19 @@ export type Role = (typeof ROLES)[number];
 export function validPassword(p: unknown): p is string {
   return typeof p === 'string' && p.length >= 8 && p.length <= 72;
 }
+
+/** The bearer token sent by the app (the signed-in person's session). */
+export function bearer(req: Request): string {
+  return (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+}
+
+/**
+ * A client that acts AS the signed-in person, so every row rule applies to them.
+ * Use this for business data; use adminClient() only for the function's own bookkeeping.
+ */
+export function userClient(token: string) {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}

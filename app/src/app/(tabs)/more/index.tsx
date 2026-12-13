@@ -23,6 +23,11 @@ export default function MoreScreen() {
       </Card>
 
       <Card style={{ paddingVertical: Spacing.one, marginTop: Spacing.two }}>
+        <LinkRow first title="Business Brain" detail="Ask about sales, orders, stock or money and get today’s brief" onPress={() => router.push('/more/brain')} />
+        {isOwner ? <LinkRow title="Brain profile" detail="What the Brain knows about the business, lead reads and cost" onPress={() => router.push('/more/brain-profile')} /> : null}
+      </Card>
+
+      <Card style={{ paddingVertical: Spacing.one, marginTop: Spacing.two }}>
         <LinkRow first title={isOwner ? 'Tasks' : 'My tasks'} detail={isOwner ? 'Give your team tasks with due dates and photo proof' : 'What the owner has asked you to do'} onPress={() => router.push('/more/tasks')} />
         {isOwner ? <LinkRow title="Day reports" detail="What each salesperson did today and why follow-ups were missed" onPress={() => router.push('/more/day-reports')} /> : null}
         {role === 'sales' ? <LinkRow title="Day report" detail="Send today's numbers and notes to the owner" onPress={() => router.push('/more/day-report')} /> : null}
