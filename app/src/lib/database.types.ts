@@ -687,6 +687,87 @@ export type AcademyQuestionInput = {
   options: { label: string; points: number }[];
 };
 
+// Phase C: points, levels, certificates and the Transparency Centre.
+export type AcademyPointKind = 'video' | 'check' | 'module' | 'first_try' | 'on_time' | 'adjust';
+export type AcademyPoint = {
+  id: string;
+  person_id: string;
+  points: number;
+  kind: AcademyPointKind;
+  ref_id: string | null;
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type AcademyLevel = {
+  id: string;
+  title: string;
+  min_points: number;
+  needs_path: boolean;
+  min_avg: number | null;
+  sort: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AcademyLevelReview = { id: string; person_id: string; level_id: string; note: string; created_by: string | null; created_at: string };
+
+export type AcademyCertificate = {
+  id: string;
+  code: string;
+  person_id: string;
+  kind: 'module' | 'path';
+  path_id: string | null;
+  module_id: string | null;
+  person_name: string;
+  title: string;
+  path_title: string;
+  signed_by: string;
+  score: number | null;
+  badge: AcademyBadge | null;
+  issued_at: string;
+  revoked_at: string | null;
+  revoked_reason: string | null;
+};
+
+export type AcademyTransparencyRow = {
+  person_id: string;
+  full_name: string;
+  role: AppRole;
+  path_title: string | null;
+  lessons_total: number;
+  lessons_done: number;
+  pct: number;
+  modules_total: number;
+  tests_passed: number;
+  avg_score: number | null;
+  silver: number;
+  gold: number;
+  diamond: number;
+  certificates: number;
+  points_total: number;
+  points_period: number;
+  level_title: string | null;
+  level_sort: number | null;
+  next_level_title: string | null;
+  next_level_points: number | null;
+  next_level_needs: string | null;
+  /** Owner only; null for everyone else. */
+  review_due: boolean | null;
+  calls: number;
+  connected: number;
+  quotes: number;
+  orders: number;
+  tasks_done: number;
+  tasks_on_time: number;
+  tasks_overdue: number;
+  reports_sent: number;
+  report_days: number;
+  learning_seconds_period: number;
+  last_active: string | null;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -730,6 +811,10 @@ export type Database = {
       academy_transcripts: Table<AcademyTranscript, Pick<AcademyTranscript, 'lesson_id'> & Partial<Omit<AcademyTranscript, 'lesson_id' | 'updated_at'>>>;
       academy_questions: Table<AcademyQuestion, never, Partial<Pick<AcademyQuestion, 'status'>>>;
       academy_options: Table<AcademyOption, never>;
+      academy_points: Table<AcademyPoint, never>;
+      academy_levels: Table<AcademyLevel, Pick<AcademyLevel, 'title'> & Partial<Omit<AcademyLevel, 'id' | 'created_at' | 'updated_at'>>>;
+      academy_level_reviews: Table<AcademyLevelReview, Pick<AcademyLevelReview, 'person_id' | 'level_id' | 'created_by'> & Partial<Pick<AcademyLevelReview, 'note'>>>;
+      academy_certificates: Table<AcademyCertificate, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -776,6 +861,9 @@ export type Database = {
       academy_reset: { Args: { p_person: string; p_module: string; p_note?: string }; Returns: undefined };
       academy_can_edit: { Args: { p_lesson: string }; Returns: boolean };
       academy_missed_questions: { Args: { p_limit?: number }; Returns: AcademyMissedQuestion[] };
+      academy_transparency: { Args: { p_from: string; p_to: string }; Returns: AcademyTransparencyRow[] };
+      academy_adjust_points: { Args: { p_person: string; p_points: number; p_reason: string }; Returns: undefined };
+      academy_revoke_certificate: { Args: { p_id: string; p_reason?: string }; Returns: undefined };
     };
     Enums: {
       app_role: AppRole;

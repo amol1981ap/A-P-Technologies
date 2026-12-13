@@ -3,6 +3,8 @@ window.SITE_CONFIG = {
   // Public enquiry endpoint (enquiries land in the Control Centre lead inbox).
   enquiryUrl: "https://bdghrsdaueqvnvsgtxmy.supabase.co/functions/v1/public-enquiry",
   enquiryKey: "sb_publishable_au5yG9jEJurhvv6GZoYmuw_FvV0gElu",
+  // Checks an Academy certificate code (used by verify.html).
+  verifyUrl: "https://bdghrsdaueqvnvsgtxmy.supabase.co/functions/v1/certificate",
   // WhatsApp number with country code, digits only (e.g. "919876543210").
   whatsappNumber: "918180821364",
   // Diameters offered, in mm, and standard bar length in metres.

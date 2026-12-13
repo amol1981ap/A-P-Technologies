@@ -95,10 +95,11 @@ function Passed({ res, where }: { res: AcademyResult; where: string }) {
     <>
       <Notice>
         {isTest
-          ? `Well done. ${where} is complete${res.badge ? ` with a ${BADGE[res.badge].label} badge` : ''}. Points and your certificate arrive with the next Academy update.`
-          : 'Well done. This video is complete. Move on to the next one.'}
+          ? `Well done. ${where} is complete${res.badge ? ` with a ${BADGE[res.badge].label} badge` : ''}. You earned 100 points and a certificate.`
+          : 'Well done. This video is complete and you earned 10 points. Move on to the next one.'}
       </Notice>
       {res.missed.length ? <RewatchList res={res} title="Worth a second look (optional)" /> : null}
+      {isTest ? <Button label="See my certificate and points" variant="secondary" onPress={() => router.push('/academy/rewards')} /> : null}
       <Button label="Back to my training" onPress={() => router.navigate('/academy')} />
     </>
   );

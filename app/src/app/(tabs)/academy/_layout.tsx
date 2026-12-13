@@ -27,6 +27,10 @@ export default function AcademyLayout() {
       <Stack.Screen name="questions" options={{ title: 'Questions' }} />
       <Stack.Screen name="test" options={{ title: 'Test', gestureEnabled: false }} />
       <Stack.Screen name="result" options={{ title: 'Result' }} />
+      <Stack.Screen name="rewards" options={{ title: 'My points' }} />
+      <Stack.Screen name="certificate" options={{ title: 'Certificate' }} />
+      <Stack.Screen name="transparency" options={{ title: 'Transparency Centre' }} />
+      <Stack.Screen name="levels" options={{ title: 'Levels' }} />
     </Stack>
   );
 }

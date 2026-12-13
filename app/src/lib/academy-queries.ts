@@ -5,6 +5,10 @@ import { addDaysIso } from './calc';
 import type {
   AcademyActivity,
   AcademyAssignment,
+  AcademyCertificate,
+  AcademyLevel,
+  AcademyPoint,
+  AcademyTransparencyRow,
   AcademyAttemptPayload,
   AcademyMissedQuestion,
   AcademyOption,
@@ -470,4 +474,80 @@ export async function transcribePiece(a: { lessonId: string; offset: number; pie
     audio: a.audio,
     language: a.language,
   });
+}
+
+// ───────── Phase C: points, levels, certificates, Transparency Centre ─────────
+
+/** A person's points history, newest first (own, or anyone's for the owner / their manager). */
+export function usePoints(personId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'points', personId],
+    enabled: !!personId,
+    queryFn: async () =>
+      unwrap(await supabase.from('academy_points').select('*').eq('person_id', personId!).order('created_at', { ascending: false })) as AcademyPoint[],
+  });
+}
+
+export function useCertificates(personId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'certificates', personId],
+    enabled: !!personId,
+    queryFn: async () =>
+      unwrap(await supabase.from('academy_certificates').select('*').eq('person_id', personId!).order('issued_at', { ascending: false })) as AcademyCertificate[],
+  });
+}
+
+export function useCertificate(id: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'certificate', id],
+    enabled: !!id,
+    queryFn: async () => unwrap(await supabase.from('academy_certificates').select('*').eq('id', id!).single()) as AcademyCertificate,
+  });
+}
+
+export function useLevels() {
+  return useQuery({
+    queryKey: ['academy', 'levels'],
+    queryFn: async () => (unwrap(await supabase.from('academy_levels').select('*')) as AcademyLevel[]).sort((a, b) => a.sort - b.sort || a.min_points - b.min_points),
+  });
+}
+
+export type LevelFields = Pick<AcademyLevel, 'title' | 'min_points' | 'needs_path' | 'min_avg' | 'sort'>;
+
+export function useSaveLevel() {
+  return useAcademyMutation(async ({ id, ...fields }: { id?: string } & LevelFields) =>
+    id
+      ? unwrap(await supabase.from('academy_levels').update(fields).eq('id', id).select().single())
+      : unwrap(await supabase.from('academy_levels').insert(fields).select().single()),
+  );
+}
+
+export function useDeleteLevel() {
+  return useAcademyMutation(async (id: string) => unwrap(await supabase.from('academy_levels').delete().eq('id', id).select('id')));
+}
+
+/** Everyone's training and work numbers for a period (India dates, both days included). */
+export function useTransparency(from: string, to: string) {
+  return useQuery({
+    queryKey: ['academy', 'transparency', from, to],
+    queryFn: async () => unwrap(await supabase.rpc('academy_transparency', { p_from: from, p_to: to })) as AcademyTransparencyRow[],
+  });
+}
+
+export function useAdjustPoints() {
+  return useAcademyMutation(async (a: { person_id: string; points: number; reason: string }) =>
+    unwrap(await supabase.rpc('academy_adjust_points', { p_person: a.person_id, p_points: a.points, p_reason: a.reason })),
+  );
+}
+
+export function useRecordReview() {
+  return useAcademyMutation(async (a: { person_id: string; level_id: string; note: string; me: string }) =>
+    unwrap(await supabase.from('academy_level_reviews').insert({ person_id: a.person_id, level_id: a.level_id, note: a.note, created_by: a.me }).select('id')),
+  );
+}
+
+export function useRevokeCertificate() {
+  return useAcademyMutation(async (a: { id: string; reason: string }) =>
+    unwrap(await supabase.rpc('academy_revoke_certificate', { p_id: a.id, p_reason: a.reason })),
+  );
 }

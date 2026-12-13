@@ -76,6 +76,10 @@ export default function StudioScreen() {
         </Card>
       ) : null}
 
+      <Card style={{ paddingVertical: Spacing.one }}>
+        <LinkRow first title="Career levels" detail="Points and results needed for Trainee, Executive, Senior" onPress={() => router.push('/academy/levels')} />
+      </Card>
+
       <Label style={{ marginTop: Spacing.two, marginLeft: Spacing.one }}>New path</Label>
       <Card style={{ gap: 12 }}>
         <Field label="Path name" value={title} onChangeText={setTitle} placeholder="Sales Executive path" />

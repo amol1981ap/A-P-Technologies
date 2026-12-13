@@ -169,3 +169,37 @@ export class WatchTracker {
     this.sinceReport = 0;
   }
 }
+
+// ───────── Rewards ─────────
+export type Period = 'week' | 'month' | 'last_month';
+
+/** India dates (YYYY-MM-DD) for "this week" (Monday to today), "this month" or "last month". */
+export function periodRange(p: Period, now = new Date()) {
+  const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = new Date(ist.getFullYear(), ist.getMonth(), ist.getDate());
+  if (p === 'week') {
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return { from: iso(monday), to: iso(today) };
+  }
+  if (p === 'month') return { from: iso(new Date(today.getFullYear(), today.getMonth(), 1)), to: iso(today) };
+  return { from: iso(new Date(today.getFullYear(), today.getMonth() - 1, 1)), to: iso(new Date(today.getFullYear(), today.getMonth(), 0)) };
+}
+
+/** "Diamond is 4 marks away" from an average test score (default 70 / 80 / 90 bands). */
+export function nextBadgeLine(avg: number | null | undefined) {
+  if (avg == null) return null;
+  if (avg >= 90) return null;
+  if (avg >= 80) return `Diamond average is ${90 - avg} ${90 - avg === 1 ? 'mark' : 'marks'} away`;
+  if (avg >= 70) return `Gold average is ${80 - avg} ${80 - avg === 1 ? 'mark' : 'marks'} away`;
+  return null;
+}
+
+export const POINT_RULES: { label: string; points: number }[] = [
+  { label: 'Video watched', points: 10 },
+  { label: 'Video check passed', points: 10 },
+  { label: 'Module test passed', points: 100 },
+  { label: 'Passed on the first try', points: 25 },
+  { label: 'Finished by the due date', points: 10 },
+];

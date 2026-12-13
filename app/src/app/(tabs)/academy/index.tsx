@@ -6,8 +6,8 @@ import { BadgePill } from '@/components/academy/badge';
 import { Body, Button, Card, Chip, Empty, ErrorText, Header, Label, LinkRow, Loading, Screen } from '@/components/ui';
 import { FontFamily, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { clock, moduleDueDates, shortDate, watchedPct, whenText } from '@/lib/academy';
-import { useMyTraining, useMyWatch, usePathState, type ModuleWithLessons, type PathTree } from '@/lib/academy-queries';
+import { clock, moduleDueDates, periodRange, shortDate, watchedPct, whenText } from '@/lib/academy';
+import { useMyTraining, useMyWatch, usePathState, useTransparency, type ModuleWithLessons, type PathTree } from '@/lib/academy-queries';
 import { useAuth } from '@/lib/auth';
 import { addDaysIso, formatDate } from '@/lib/calc';
 import type { AcademyAssignment, AcademyLesson, AcademyLessonState, AcademyModuleState, AcademyPathState, AcademyWatch } from '@/lib/database.types';
@@ -29,6 +29,8 @@ export default function MyTrainingScreen() {
         </Card>
       ) : null}
 
+      {me ? <RewardsStrip me={me} /> : null}
+
       {training.isLoading || watch.isLoading ? <Loading /> : null}
       {training.error ? <ErrorText>{(training.error as Error).message}</ErrorText> : null}
 
@@ -43,6 +45,37 @@ export default function MyTrainingScreen() {
         <PathView key={t.assignment.id} assignment={t.assignment} tree={t} watch={watch.data ?? new Map()} />
       ))}
     </Screen>
+  );
+}
+
+/** Points, level and the way to the next level, with links to the history and the Transparency Centre. */
+function RewardsStrip({ me }: { me: string }) {
+  const c = useTheme();
+  const week = periodRange('week');
+  const tc = useTransparency(week.from, week.to);
+  const row = tc.data?.find((r) => r.person_id === me);
+  const rank = tc.data ? tc.data.findIndex((r) => r.person_id === me) + 1 : 0;
+  return (
+    <Card style={{ paddingVertical: Spacing.one }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/academy/rewards')} style={({ pressed }) => [styles.strip, pressed && { opacity: 0.7 }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text style={{ fontFamily: FontFamily.serif, fontSize: 28, lineHeight: 32, color: c.text }}>{row?.points_total ?? 0}</Text>
+            <Body muted size={13}>{`points · ${row?.level_title ?? 'Trainee'}`}</Body>
+          </View>
+          <Body muted size={13}>
+            {row?.next_level_title ? `${row.next_level_title}: ${row.next_level_needs ?? 'reached'}` : row ? 'Top level reached' : 'Watch a video to earn your first 10 points'}
+          </Body>
+        </View>
+        {row && row.points_period > 0 ? <Chip>{`+${row.points_period} this week`}</Chip> : null}
+        <Text style={{ color: c.textSecondary, fontSize: 20 }}>›</Text>
+      </Pressable>
+      <LinkRow
+        title="Transparency Centre"
+        detail={rank > 0 && tc.data ? `You are #${rank} of ${tc.data.length} this week` : 'Everyone’s training and work numbers'}
+        onPress={() => router.push('/academy/transparency')}
+      />
+    </Card>
   );
 }
 
@@ -96,7 +129,7 @@ function PathView({ assignment, tree, watch }: { assignment: AcademyAssignment; 
       ) : all.length > 0 ? (
         <Card style={{ gap: 6 }}>
           <Body weight="semibold" size={18}>Path complete</Body>
-          <Body muted size={13}>Well done. Every video, check and test is done. Points and your certificate arrive with the next Academy update.</Body>
+          <Body muted size={13}>Well done. Every video, check and test is done. Your path certificate is in My points.</Body>
         </Card>
       ) : (
         <Empty title="Videos are on their way" detail="This path has no live videos yet." />
@@ -320,6 +353,7 @@ const styles = StyleSheet.create({
   heroLabel: { fontFamily: FontFamily.sans, fontSize: 13 },
   heroTitle: { fontFamily: FontFamily.serif, fontSize: 28, lineHeight: 34 },
   heroTrack: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 4 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingVertical: 10 },
   moduleHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
   num: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

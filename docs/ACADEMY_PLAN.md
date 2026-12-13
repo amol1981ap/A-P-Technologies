@@ -1,5 +1,6 @@
 > Status: Phase A (learn and track) is built: Studio, video player with honest watch time, My training, assignments with due dates, training dashboard.
-> Phase B (AI tests) is built: Sarvam transcription (or pasted captions), chapters, AI-drafted ASK questions with owner approval, the 5-question video check, the timed module test graded on the server, badges, targeted rewatch, lockout with owner reset, and most-missed questions. Needs `SARVAM_API_KEY` and Anthropic credit to run the AI parts. Phases C–D follow.
+> Phase B (AI tests) is built: Sarvam transcription (or pasted captions), chapters, AI-drafted ASK questions with owner approval, the 5-question video check, the timed module test graded on the server, badges, targeted rewatch, lockout with owner reset, and most-missed questions. Needs `SARVAM_API_KEY` and Anthropic credit to run the AI parts.
+> Phase C (rewards) is built: points ledger (every point has a reason; only the owner can add or take away, with a reason), badges, career levels with "review due" (the app never changes pay), module and path certificates as PDF with a code like `APT-ACD-2026-0042-7AB2`, a public check page at `website/verify.html` (edge function `certificate`), and the Transparency Centre with training, points and work numbers side by side. Phase D follows.
 
 # A P Technologies Academy: training, tests, certificates and transparency inside Control Centre
 
