@@ -5,14 +5,17 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Header, Label, LinkRow, Loading, Meter, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { ASK_LABEL, clock, hoursText, needsAttention, PACE, shortDate } from '@/lib/academy';
-import { useActivity, useAcademyPaths, useMissedQuestions, useModuleTime, useProgress, useResetTest } from '@/lib/academy-queries';
+import { useActivity, useAcademyPaths, useMissedQuestions, useModuleTime, useMostAsked, usePersonTime, useProgress, useResetTest, useTeamDoubts } from '@/lib/academy-queries';
 import { useAuth } from '@/lib/auth';
 import { daysSince } from '@/lib/calc';
-import type { AcademyProgressRow } from '@/lib/database.types';
+import type { AcademyModuleTime, AcademyPersonTime, AcademyProgressRow } from '@/lib/database.types';
 
 export default function TrainingDashboard() {
-  const { isOwner } = useAuth();
+  const { isOwner, session } = useAuth();
   const progress = useProgress();
+  const doubts = useTeamDoubts(session?.user.id);
+  const asked = useMostAsked();
+  const personTime = usePersonTime();
   const time = useModuleTime();
   const week = useActivity(7);
   const paths = useAcademyPaths();
@@ -42,6 +45,20 @@ export default function TrainingDashboard() {
         <Tile wide={wide} label="Tests passed" value={String(rows.reduce((n, r) => n + (r.tests_passed ?? 0), 0))} />
         <Tile wide={wide} label="Average test score" value={avgScore(rows)} />
       </View>
+
+      <Card style={{ paddingVertical: Spacing.one }}>
+        <LinkRow
+          first
+          title="Questions to answer"
+          detail={
+            doubts.data?.waiting.length
+              ? `${doubts.data.waiting.length} waiting for a reply. The videos could not answer them.`
+              : 'None waiting. Check Claude’s answers and the FAQ here.'
+          }
+          right={doubts.data?.waiting.length ? <Chip tone="attention">{String(doubts.data.waiting.length)}</Chip> : null}
+          onPress={() => router.push('/academy/doubts')}
+        />
+      </Card>
 
       {progress.data && rows.length === 0 ? (
         <Empty title="Nobody is learning yet" detail="Open Studio, make a path with videos and assign it to your team." />
@@ -80,6 +97,31 @@ export default function TrainingDashboard() {
             When many people miss the same question, that part of the video may need explaining better, or the question may be unclear.
           </Body>
         </>
+      ) : null}
+
+      {asked.data && asked.data.length ? (
+        <>
+          <Label style={styles.section}>Videos that raise the most questions</Label>
+          <Card style={{ paddingVertical: Spacing.one }}>
+            {asked.data.slice(0, 10).map((m, i) => (
+              <LinkRow
+                key={m.lesson_id}
+                first={i === 0}
+                title={m.lesson_title}
+                detail={`${m.module_title} · ${m.asked} question${m.asked === 1 ? '' : 's'}${m.not_in_videos ? ` · ${m.not_in_videos} not answered by the video` : ''}${m.waiting ? ` · ${m.waiting} waiting` : ''}`}
+                right={m.not_in_videos ? <Chip tone="attention">{`${m.not_in_videos} gap${m.not_in_videos === 1 ? '' : 's'}`}</Chip> : null}
+                onPress={isOwner ? () => router.push({ pathname: '/academy/lesson-edit', params: { id: m.lesson_id } }) : undefined}
+              />
+            ))}
+          </Card>
+          <Body muted size={12} style={{ marginLeft: Spacing.one }}>
+            Questions asked while on each video. A gap is a question the video could not answer, or an answer that did not help — a sign the video needs a better explanation.
+          </Body>
+        </>
+      ) : null}
+
+      {personTime.data && personTime.data.length && time.data ? (
+        <PersonTime rows={personTime.data} modules={time.data} names={new Map(rows.map((r) => [r.person_id, r.full_name]))} />
       ) : null}
 
       {time.data && time.data.length ? (
@@ -167,6 +209,48 @@ function PersonRow({ r, first, wide, week }: { r: AcademyProgressRow; first: boo
       <Chip tone={pace.tone}>{pace.label}</Chip>
     </Row>
   );
+}
+
+/** Each person's hours per module next to the middle value of everyone who finished it. */
+function PersonTime({ rows, modules, names }: { rows: AcademyPersonTime[]; modules: AcademyModuleTime[]; names: Map<string, string> }) {
+  const mod = new Map(modules.map((m) => [m.module_id, m]));
+  const people = [...new Set(rows.map((r) => r.person_id))].filter((id) => names.has(id)).sort((a, b) => names.get(a)!.localeCompare(names.get(b)!));
+  if (!people.length) return null;
+  return (
+    <>
+      <Label style={styles.section}>Time each person takes</Label>
+      <Card style={{ paddingVertical: Spacing.one }}>
+        {people.map((id, i) => {
+          const mine = rows.filter((r) => r.person_id === id && (r.learn_seconds > 0 || r.test_seconds > 0));
+          const slow = mine.filter((r) => isSlow(r, mod.get(r.module_id)));
+          return (
+            <Row key={id} first={i === 0}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Body weight="semibold">{names.get(id)}</Body>
+                {mine.length === 0 ? <Body muted size={13}>No learning time yet</Body> : null}
+                {mine.map((r) => {
+                  const m = mod.get(r.module_id);
+                  return (
+                    <Body key={r.module_id} muted size={13}>
+                      {`${m?.title ?? 'Module'}: ${hoursText(r.learn_seconds)} watching${r.test_seconds ? ` + ${hoursText(r.test_seconds)} tests` : ''}${m?.median_hours != null ? ` · middle ${m.median_hours} h` : ''}${r.finished ? '' : ' · not finished'}`}
+                    </Body>
+                  );
+                })}
+              </View>
+              {slow.length ? <Chip tone="attention">Slower</Chip> : null}
+            </Row>
+          );
+        })}
+      </Card>
+      <Body muted size={12} style={{ marginLeft: Spacing.one }}>
+        Slower: a finished module took more than 1.5 times the middle value of everyone who finished it. Talk first — the video may be hard, or the person may need help.
+      </Body>
+    </>
+  );
+}
+
+function isSlow(r: AcademyPersonTime, m: AcademyModuleTime | undefined) {
+  return r.finished && m?.median_hours != null && m.finished >= 2 && r.learn_seconds / 3600 > 1.5 * m.median_hours;
 }
 
 function avgScore(rows: AcademyProgressRow[]) {

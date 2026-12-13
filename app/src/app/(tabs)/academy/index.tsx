@@ -7,7 +7,7 @@ import { Body, Button, Card, Chip, Empty, ErrorText, Header, Label, LinkRow, Loa
 import { FontFamily, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { clock, moduleDueDates, periodRange, shortDate, watchedPct, whenText } from '@/lib/academy';
-import { useMyTraining, useMyWatch, usePathState, useTransparency, type ModuleWithLessons, type PathTree } from '@/lib/academy-queries';
+import { useAcademyPaths, useMyDoubts, useMyTraining, useMyWatch, usePathState, useTeamDoubts, useTransparency, type ModuleWithLessons, type PathTree } from '@/lib/academy-queries';
 import { useAuth } from '@/lib/auth';
 import { addDaysIso, formatDate } from '@/lib/calc';
 import type { AcademyAssignment, AcademyLesson, AcademyLessonState, AcademyModuleState, AcademyPathState, AcademyWatch } from '@/lib/database.types';
@@ -17,15 +17,27 @@ export default function MyTrainingScreen() {
   const me = session?.user.id;
   const training = useMyTraining(me);
   const watch = useMyWatch(me);
+  const paths = useAcademyPaths();
+  const manages = !isOwner && (paths.data ?? []).some((p) => p.manager_id === me);
+  const team = useTeamDoubts(me, isOwner || manages);
+  const waiting = team.data?.waiting.length ?? 0;
+  const doubts = useMyDoubts(me);
+  const replies = (doubts.data ?? []).filter((d) => d.status === 'replied' && !d.seen_at).length;
 
   return (
     <Screen>
       <Header eyebrow="Academy" title="My training" />
 
-      {isOwner ? (
+      {isOwner || manages ? (
         <Card style={{ paddingVertical: Spacing.one }}>
           <LinkRow first title="Training dashboard" detail="Everyone’s progress, pace and hours" onPress={() => router.push('/academy/dashboard')} />
-          <LinkRow title="Studio" detail="Paths, modules, videos and who learns what" onPress={() => router.push('/academy/studio')} />
+          <LinkRow
+            title="Questions to answer"
+            detail={waiting ? `${waiting} waiting for your reply` : 'Questions the videos could not answer, and the FAQ'}
+            right={waiting ? <Chip tone="attention">{String(waiting)}</Chip> : null}
+            onPress={() => router.push('/academy/doubts')}
+          />
+          {isOwner ? <LinkRow title="Studio" detail="Paths, modules, videos and who learns what" onPress={() => router.push('/academy/studio')} /> : null}
         </Card>
       ) : null}
 
@@ -39,6 +51,18 @@ export default function MyTrainingScreen() {
           title="No training given to you yet"
           detail={isOwner ? 'Make a path in Studio and assign it to someone, yourself included.' : 'Your manager will add your training path here.'}
         />
+      ) : null}
+
+      {training.data && training.data.length > 0 ? (
+        <Card style={{ paddingVertical: Spacing.one }}>
+          <LinkRow
+            first
+            title="Ask the Academy"
+            detail={replies ? `${replies} new ${replies === 1 ? 'reply' : 'replies'} to your questions` : 'Stuck on something? Ask — the answer comes from your videos'}
+            right={replies ? <Chip tone="attention">New</Chip> : null}
+            onPress={() => router.push('/academy/ask')}
+          />
+        </Card>
       ) : null}
 
       {training.data?.map((t) => (

@@ -32,6 +32,7 @@ Deno.test('each role gets only its departments and tools', () => {
   }
   const factory = names('factory');
   assert(!factory.includes('find_leads') && factory.includes('factory_overview') && factory.includes('team_overview'));
+  assert(factory.includes('training_progress') && sales.includes('training_scoreboard') && owner.includes('training_weak_spots'));
 });
 
 Deno.test('tool list sent to Claude is sorted and marks changes', () => {
@@ -149,4 +150,14 @@ Deno.test('dates on the Confirm button read like 14 Dec', () => {
   assertEquals(day('2026-12-14'), '14 Dec');
   assertEquals(day('next week'), 'next week');
   assertEquals(day(undefined), '');
+});
+
+Deno.test('training periods are India-time weeks and months', async () => {
+  const { periodDates } = await import('./tools/training.ts');
+  // Sunday 13 Dec 2026, 8 pm UTC = Monday 14 Dec, 1:30 am in India.
+  const late = new Date('2026-12-13T20:00:00Z');
+  assertEquals(periodDates('week', late), { from: '2026-12-14', to: '2026-12-14' });
+  assertEquals(periodDates('month', late), { from: '2026-12-01', to: '2026-12-14' });
+  assertEquals(periodDates('last_month', late), { from: '2026-11-01', to: '2026-11-30' });
+  assertEquals(periodDates('week', new Date('2026-12-13T06:00:00Z')), { from: '2026-12-07', to: '2026-12-13' });
 });

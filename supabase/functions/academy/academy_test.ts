@@ -188,3 +188,65 @@ Deno.test('questions() sends the transcript and module mix, and cleans the reply
   assert(msg.includes('[0:20] Steel rusts, GFRP lasts.'));
   assertEquals((request.output_config as { format: { type: string } }).format.type, 'json_schema');
 });
+
+// ───────── Ask the Academy ─────────
+import { askAcademy, type AskVideo, libraryText, pickVideos, readReply } from './ask.ts';
+
+const VIDS: AskVideo[] = [
+  { lesson_id: 'l1', title: 'What GFRP rebar is', module: 'Know GFRP', module_id: 'm1', segments: [{ s: 0, e: 30, t: 'GFRP is glass fibre in resin.' }, { s: 30, e: 90, t: 'It is about a quarter of the weight of steel.' }] },
+  { lesson_id: 'l2', title: 'Total cost', module: 'Steel vs GFRP', module_id: 'm2', segments: [{ s: 0, e: 400, t: 'Compare the cost over the life of the slab.' }] },
+  { lesson_id: 'l3', title: 'No transcript yet', module: 'Steel vs GFRP', module_id: 'm2', segments: [] },
+];
+const FAQ = [{ id: 'f1', question: 'Do we deliver to Goa?', answer: 'Yes, by truck in 3 days.' }];
+
+Deno.test('ask: library labels videos and FAQ, skips videos without text', () => {
+  const picked = pickVideos(VIDS, null);
+  assertEquals(picked.map((v) => v.lesson_id), ['l1', 'l2']);
+  const text = libraryText(picked, FAQ);
+  assert(text.includes('[F1] Q: Do we deliver to Goa?'));
+  assert(text.includes('=== [V2] Module "Steel vs GFRP" · Video "Total cost" ==='));
+  assert(text.includes('[0:30] It is about a quarter of the weight of steel.'));
+});
+
+Deno.test('ask: a very long path keeps the current module first', () => {
+  const size = '[0:00] Compare the cost over the life of the slab.'.length + 130;
+  const picked = pickVideos(VIDS, 'm2', size);
+  assertEquals(picked.map((v) => v.lesson_id), ['l2']);
+});
+
+Deno.test('ask: reply labels map back; made-up labels are dropped', () => {
+  const out = readReply({ found: true, answer: 'About a quarter.', sources: [{ video: 'V1', start_seconds: 31 }, { video: 'V9', start_seconds: 5 }, { video: 'V1', start_seconds: 9999 }], faq: '' }, VIDS, FAQ);
+  assertEquals(out.found, true);
+  assertEquals(out.sources, [{ lesson_id: 'l1', title: 'What GFRP rebar is', module: 'Know GFRP', at: 31 }, { lesson_id: 'l1', title: 'What GFRP rebar is', module: 'Know GFRP', at: 90 }]);
+  assertEquals(readReply({ found: true, answer: 'Yes, in 3 days.', sources: [], faq: 'F1' }, VIDS, FAQ).faq_id, 'f1');
+  // Says found but cites nothing real: treated as not found, so it goes to the manager.
+  assertEquals(readReply({ found: true, answer: 'Maybe.', sources: [{ video: 'V7', start_seconds: 1 }], faq: 'F5' }, VIDS, FAQ).found, false);
+  assertEquals(readReply({ found: false, answer: 'Not covered.', sources: [{ video: 'V1', start_seconds: 1 }], faq: '' }, VIDS, FAQ).sources, []);
+});
+
+Deno.test('ask: library is cached, question goes after it', async () => {
+  let request: Record<string, unknown> = {};
+  const fake = {
+    beta: { messages: { create: (req: Record<string, unknown>) => {
+      request = req;
+      return Promise.resolve({
+        model: 'claude-opus-5-5', stop_reason: 'end_turn', usage: { input_tokens: 800, output_tokens: 60, cache_read_input_tokens: 4000 },
+        content: [{ type: 'text', text: JSON.stringify({ found: true, answer: 'About a quarter of steel.', sources: [{ video: 'V1', start_seconds: 30 }], faq: '' }) }],
+      });
+    } } },
+  } as unknown as Anthropic;
+  const out = await askAcademy('How heavy is GFRP?', { videos: pickVideos(VIDS, null), faq: FAQ, position: 'Sales Executive', path: 'Sales', watching: 'Total cost' }, fake);
+  assertEquals(out.found, true);
+  assertEquals(out.sources[0].lesson_id, 'l1');
+  const system = request.system as { text: string; cache_control?: unknown }[];
+  assert(system[1].cache_control, 'the library block is cached');
+  assert(!system[1].text.includes('How heavy'), 'the question is not in the cached part');
+  assert(JSON.stringify(request.messages).includes('watching \\"Total cost\\"'));
+  assertEquals((request.output_config as { effort: string }).effort, 'low');
+});
+
+Deno.test('ask: nothing to read means no Claude call', async () => {
+  const fake = { beta: { messages: { create: () => { throw new Error('should not be called'); } } } } as unknown as Anthropic;
+  const out = await askAcademy('Anything?', { videos: [], faq: [], position: '', path: 'x', watching: null }, fake);
+  assertEquals(out.found, false);
+});

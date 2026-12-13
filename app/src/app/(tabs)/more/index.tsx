@@ -31,6 +31,7 @@ export default function MoreScreen() {
         <LinkRow first title="Academy" detail="Training videos for each position, with progress and pace" onPress={() => router.push('/academy')} />
         <LinkRow title="Transparency Centre" detail="Everyone’s training, points and work numbers side by side" onPress={() => router.push('/academy/transparency')} />
         {isOwner ? <LinkRow title="Training dashboard" detail="Who is on track, behind or stalled, and hours learned" onPress={() => router.push('/academy/dashboard')} /> : null}
+        {isOwner ? <LinkRow title="Questions to answer" detail="Training questions the videos could not answer, and the FAQ" onPress={() => router.push('/academy/doubts')} /> : null}
         {isOwner ? <LinkRow title="Academy studio" detail="Make paths, add videos, assign people" onPress={() => router.push('/academy/studio')} /> : null}
       </Card>
 

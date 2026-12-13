@@ -64,9 +64,10 @@ export const NAV: NavGroup[] = [
   {
     label: 'Academy',
     items: [
-      { label: 'My training', path: '/academy', roles: ALL, also: ['/academy/lesson', '/academy/test', '/academy/result', '/academy/rewards', '/academy/certificate'] },
+      { label: 'My training', path: '/academy', roles: ALL, also: ['/academy/lesson', '/academy/test', '/academy/result', '/academy/rewards', '/academy/certificate', '/academy/ask'] },
       { label: 'Transparency Centre', path: '/academy/transparency', roles: ALL },
       { label: 'Training dashboard', path: '/academy/dashboard', roles: OWNER },
+      { label: 'Questions to answer', path: '/academy/doubts', roles: OWNER },
       { label: 'Studio', path: '/academy/studio', roles: OWNER, also: ['/academy/path', '/academy/module', '/academy/lesson-edit', '/academy/questions', '/academy/levels'] },
     ],
   },

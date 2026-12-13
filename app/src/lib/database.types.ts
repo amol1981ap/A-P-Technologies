@@ -768,6 +768,74 @@ export type AcademyTransparencyRow = {
   last_active: string | null;
 };
 
+export type AcademyFaq = {
+  id: string;
+  path_id: string;
+  question: string;
+  answer: string;
+  lesson_id: string | null;
+  at_seconds: number | null;
+  uses: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A place in the videos an answer comes from. */
+export type AcademyDoubtSource = { lesson_id: string; title: string; module: string; at: number };
+export type AcademyDoubtStatus = 'answered' | 'waiting' | 'replied';
+
+/** One question a person asked ("Ask the Academy"). Seen only by them, the path manager and the owner. */
+export type AcademyDoubt = {
+  id: string;
+  person_id: string;
+  path_id: string;
+  lesson_id: string | null;
+  question: string;
+  answer: string | null;
+  ai_answer: string | null;
+  source: 'ai' | 'faq' | 'manager' | 'owner' | null;
+  sources: AcademyDoubtSource[];
+  faq_id: string | null;
+  status: AcademyDoubtStatus;
+  answered_by: string | null;
+  answered_at: string | null;
+  seen_at: string | null;
+  helped: boolean | null;
+  cost_usd: number;
+  created_at: string;
+};
+
+export type AcademyMostAsked = {
+  lesson_id: string;
+  lesson_title: string;
+  module_title: string;
+  path_id: string;
+  asked: number;
+  not_in_videos: number;
+  waiting: number;
+  last_asked: string;
+};
+
+export type AcademyPersonTime = {
+  person_id: string;
+  module_id: string;
+  path_id: string;
+  learn_seconds: number;
+  test_seconds: number;
+  finished: boolean;
+};
+
+/** What the academy function sends back for a question. */
+export type AcademyAskReply = {
+  id: string;
+  status: 'answered' | 'waiting';
+  answer: string | null;
+  sources: AcademyDoubtSource[];
+  source: 'ai' | 'faq' | null;
+  reason?: 'no_transcripts' | 'not_in_videos' | 'unavailable';
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -815,6 +883,8 @@ export type Database = {
       academy_levels: Table<AcademyLevel, Pick<AcademyLevel, 'title'> & Partial<Omit<AcademyLevel, 'id' | 'created_at' | 'updated_at'>>>;
       academy_level_reviews: Table<AcademyLevelReview, Pick<AcademyLevelReview, 'person_id' | 'level_id' | 'created_by'> & Partial<Pick<AcademyLevelReview, 'note'>>>;
       academy_certificates: Table<AcademyCertificate, never>;
+      academy_faq: Table<AcademyFaq, Pick<AcademyFaq, 'path_id' | 'question' | 'answer' | 'created_by'> & Partial<Pick<AcademyFaq, 'lesson_id' | 'at_seconds'>>, Partial<Pick<AcademyFaq, 'question' | 'answer' | 'lesson_id' | 'at_seconds'>>>;
+      academy_doubts: Table<AcademyDoubt, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -864,6 +934,12 @@ export type Database = {
       academy_transparency: { Args: { p_from: string; p_to: string }; Returns: AcademyTransparencyRow[] };
       academy_adjust_points: { Args: { p_person: string; p_points: number; p_reason: string }; Returns: undefined };
       academy_revoke_certificate: { Args: { p_id: string; p_reason?: string }; Returns: undefined };
+      academy_open_doubt: { Args: { p_path: string; p_question: string; p_lesson?: string | null }; Returns: string };
+      academy_escalate_doubt: { Args: { p_doubt: string }; Returns: undefined };
+      academy_doubt_seen: { Args: { p_doubt: string; p_helped?: boolean | null }; Returns: undefined };
+      academy_reply_doubt: { Args: { p_doubt: string; p_answer: string; p_to_faq?: boolean; p_faq_question?: string | null }; Returns: string | null };
+      academy_most_asked: { Args: { p_path?: string | null }; Returns: AcademyMostAsked[] };
+      academy_person_time: { Args: Record<string, never>; Returns: AcademyPersonTime[] };
     };
     Enums: {
       app_role: AppRole;

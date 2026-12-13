@@ -9,12 +9,17 @@
 //   POST { action: 'chapters', lesson_id }          -> writes the chapters again
 //   POST { action: 'draft_questions', lesson_id, count?, language? }
 //        Claude drafts ASK questions from the transcript. Saved as drafts for the owner to review.
+//   POST { action: 'ask', path_id, question, lesson_id? }     (anyone on the path)
+//        Ask the Academy: saves the doubt, then Claude answers it from the path's videos and FAQ.
+//        If the videos don't cover it (or Claude can't be reached), it waits for the manager.
 //
 // Everything is read and written AS the signed-in person, so the database's rules decide who may
-// change a lesson. The service key only reads the business profile.
+// change a lesson or see a video. The service key only reads the business profile and writes
+// Claude's answer onto a doubt the person has just opened.
 import { adminClient, bearer, corsHeaders, json, userClient } from '../_shared/common.ts';
 import { MissingKeyError } from '../brain/config.ts';
 import { AcademyAiError, type Ask, chapters, type LessonInfo, questions } from './ai.ts';
+import { askAcademy, type AskFaq, type AskVideo, pickVideos } from './ask.ts';
 import { MissingSarvamKeyError, SarvamError, transcribePiece } from './sarvam.ts';
 import { checkSegments, group, parseCaptions, plainText, type Segment } from './transcript.ts';
 
@@ -22,7 +27,8 @@ type Body =
   | { action: 'transcribe_piece'; lesson_id: string; offset: number; piece_seconds: number; duration: number; audio: string; language?: string }
   | { action: 'save_captions'; lesson_id: string; text: string }
   | { action: 'chapters'; lesson_id: string }
-  | { action: 'draft_questions'; lesson_id: string; count?: number; language?: string };
+  | { action: 'draft_questions'; lesson_id: string; count?: number; language?: string }
+  | { action: 'ask'; path_id: string; question: string; lesson_id?: string | null };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LANGS = new Set(['unknown', 'en-IN', 'hi-IN', 'mr-IN']);
@@ -47,6 +53,7 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: 'Invalid request' }, 400);
   }
+  if (body.action === 'ask') return await ask(db, admin, body);
   if (!UUID_RE.test(String((body as { lesson_id?: string }).lesson_id))) return json({ error: 'Unknown video.' }, 400);
 
   try {
@@ -226,5 +233,72 @@ function decodeBase64(b64: string): Uint8Array<ArrayBuffer> {
     return out;
   } catch {
     throw new SarvamError('That sound piece could not be read.');
+  }
+}
+
+// ───────── Ask the Academy ─────────
+
+type LessonForAsk = { id: string; title: string; sort: number; module: { id: string; title: string; sort: number; path_id: string } };
+
+async function ask(db: Db, admin: ReturnType<typeof adminClient>, body: { path_id: string; question: string; lesson_id?: string | null }) {
+  if (!UUID_RE.test(String(body.path_id))) return json({ error: 'Unknown training path.' }, 400);
+  const lessonId = body.lesson_id && UUID_RE.test(String(body.lesson_id)) ? String(body.lesson_id) : null;
+  const question = String(body.question ?? '').replace(/\s+/g, ' ').trim();
+
+  // 1. Save the doubt as the person. The database checks they are on the path and limits 30 a day.
+  const { data: doubtId, error: openError } = await db.rpc('academy_open_doubt', {
+    p_path: body.path_id, p_question: question, p_lesson: lessonId,
+  });
+  if (openError || !doubtId) return json({ error: openError?.message ?? 'Could not save the question.' }, 400);
+  const waiting = (reason: string) => json({ id: doubtId, status: 'waiting', answer: null, sources: [], source: null, reason });
+
+  try {
+    // 2. The path's live videos and transcripts, read as the person (so only what they may see).
+    const [{ data: path }, { data: lessons }, { data: faqRows }] = await Promise.all([
+      db.from('academy_paths').select('title, position').eq('id', body.path_id).maybeSingle(),
+      db.from('academy_lessons')
+        .select('id, title, sort, module:academy_modules!inner(id, title, sort, path_id)')
+        .eq('status', 'live').eq('module.path_id', body.path_id)
+        .returns<LessonForAsk[]>(),
+      db.from('academy_faq').select('id, question, answer').eq('path_id', body.path_id)
+        .order('uses', { ascending: false }).order('created_at').limit(200),
+    ]);
+    const ordered = [...(lessons ?? [])].sort((a, b) => a.module.sort - b.module.sort || a.sort - b.sort);
+    const ids = ordered.map((l) => l.id);
+    const { data: transcripts } = ids.length
+      ? await db.from('academy_transcripts').select('lesson_id, segments').in('lesson_id', ids).eq('status', 'done')
+      : { data: [] as { lesson_id: string; segments: unknown }[] };
+    const byLesson = new Map((transcripts ?? []).map((t) => [t.lesson_id, Array.isArray(t.segments) ? t.segments as Segment[] : []]));
+    const all: AskVideo[] = ordered.map((l) => ({
+      lesson_id: l.id, title: l.title, module: l.module.title, module_id: l.module.id, segments: byLesson.get(l.id) ?? [],
+    }));
+    const watching = ordered.find((l) => l.id === lessonId) ?? null;
+    const videos = pickVideos(all, watching?.module.id ?? null);
+    const faq: AskFaq[] = (faqRows ?? []) as AskFaq[];
+    if (!videos.length && !faq.length) return waiting('no_transcripts');
+
+    // 3. Claude answers from the library.
+    const reply = await askAcademy(question, {
+      videos, faq, position: path?.position ?? '', path: path?.title ?? 'Training', watching: watching?.title ?? null,
+    });
+    console.log(`academy ask doubt=${doubtId} found=${reply.found} cost=${reply.cost_usd.toFixed(4)} model=${reply.model}`);
+
+    // 4. Write the answer onto the doubt (the person has no write access to doubts themselves).
+    const update = reply.found
+      ? { status: 'answered', answer: reply.answer, ai_answer: reply.answer, source: reply.faq_id && !reply.sources.length ? 'faq' : 'ai',
+          sources: reply.sources, faq_id: reply.faq_id, cost_usd: reply.cost_usd, answered_at: new Date().toISOString() }
+      : { cost_usd: reply.cost_usd };
+    const { error: saveError } = await admin.from('academy_doubts').update(update).eq('id', doubtId);
+    if (saveError) console.error(`academy ask save: ${saveError.message}`);
+    if (reply.faq_id) {
+      const { data: f } = await admin.from('academy_faq').select('uses').eq('id', reply.faq_id).maybeSingle();
+      if (f) await admin.from('academy_faq').update({ uses: (f.uses ?? 0) + 1 }).eq('id', reply.faq_id);
+    }
+    if (!reply.found) return waiting('not_in_videos');
+    return json({ id: doubtId, status: 'answered', answer: reply.answer, sources: reply.sources, source: update.source });
+  } catch (e) {
+    // The question is already saved and waiting, so the person is never left without a path forward.
+    console.error(`academy ask doubt=${doubtId}: ${friendly(e) ?? (e as Error).message}`);
+    return waiting('unavailable');
   }
 }

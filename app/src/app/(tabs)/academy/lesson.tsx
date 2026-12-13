@@ -124,6 +124,15 @@ export default function LessonScreen() {
         </Card>
       ) : null}
 
+      <Card style={{ paddingVertical: Spacing.one }}>
+        <LinkRow
+          first
+          title="Ask a doubt about this video"
+          detail="Answered from the training videos, with the place to watch"
+          onPress={() => router.push({ pathname: '/academy/ask', params: { path: place.path.id, lesson: lesson.id } })}
+        />
+      </Card>
+
       {place.next ? (
         <Button
           label={`Next: ${place.next.title}`}

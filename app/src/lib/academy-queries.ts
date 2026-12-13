@@ -4,6 +4,11 @@ import { Platform } from 'react-native';
 import { addDaysIso } from './calc';
 import type {
   AcademyActivity,
+  AcademyAskReply,
+  AcademyDoubt,
+  AcademyFaq,
+  AcademyMostAsked,
+  AcademyPersonTime,
   AcademyAssignment,
   AcademyCertificate,
   AcademyLevel,
@@ -171,7 +176,7 @@ export async function recordWatch(lessonId: string, from: number, to: number, po
 }
 
 // ───────── Studio (owner) ─────────
-function useAcademyMutation<A>(fn: (a: A) => Promise<unknown>) {
+function useAcademyMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ['academy'] }) });
 }
@@ -550,4 +555,94 @@ export function useRevokeCertificate() {
   return useAcademyMutation(async (a: { id: string; reason: string }) =>
     unwrap(await supabase.rpc('academy_revoke_certificate', { p_id: a.id, p_reason: a.reason })),
   );
+}
+
+// ───────── Ask the Academy ─────────
+/** My own questions, newest first. */
+export function useMyDoubts(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'doubts', 'mine', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap(await supabase.from('academy_doubts').select('*').eq('person_id', userId!).order('created_at', { ascending: false }).limit(50)) as AcademyDoubt[],
+  });
+}
+
+/**
+ * Questions from other people that I can see as owner or path manager: waiting ones first,
+ * then the latest answered ones (so the answers Claude gave can be checked).
+ */
+export function useTeamDoubts(userId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['academy', 'doubts', 'team', userId],
+    enabled: enabled && !!userId,
+    queryFn: async () => {
+      const [waiting, recent] = await Promise.all([
+        supabase.from('academy_doubts').select('*').eq('status', 'waiting').neq('person_id', userId!).order('created_at'),
+        supabase.from('academy_doubts').select('*').neq('status', 'waiting').neq('person_id', userId!).order('created_at', { ascending: false }).limit(40),
+      ]);
+      return { waiting: unwrap(waiting) as AcademyDoubt[], recent: unwrap(recent) as AcademyDoubt[] };
+    },
+  });
+}
+
+export function useFaq(pathId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['academy', 'faq', pathId ?? 'all'],
+    queryFn: async () => {
+      let q = supabase.from('academy_faq').select('*');
+      if (pathId) q = q.eq('path_id', pathId);
+      return unwrap(await q.order('uses', { ascending: false }).order('created_at', { ascending: false })) as AcademyFaq[];
+    },
+  });
+}
+
+export function useAsk() {
+  return useAcademyMutation((a: { pathId: string; question: string; lessonId?: string | null }) =>
+    callFunction<AcademyAskReply>('academy', { action: 'ask', path_id: a.pathId, question: a.question, lesson_id: a.lessonId ?? null }),
+  );
+}
+
+export function useEscalateDoubt() {
+  return useAcademyMutation(async (id: string) => unwrap(await supabase.rpc('academy_escalate_doubt', { p_doubt: id })));
+}
+
+export function useDoubtSeen() {
+  return useAcademyMutation(async (a: { id: string; helped?: boolean | null }) =>
+    unwrap(await supabase.rpc('academy_doubt_seen', { p_doubt: a.id, p_helped: a.helped ?? null })),
+  );
+}
+
+export function useReplyDoubt() {
+  return useAcademyMutation(async (a: { id: string; answer: string; toFaq: boolean }) =>
+    unwrap(await supabase.rpc('academy_reply_doubt', { p_doubt: a.id, p_answer: a.answer, p_to_faq: a.toFaq })),
+  );
+}
+
+export function useSaveFaq() {
+  return useAcademyMutation(async ({ id, ...f }: { id?: string; path_id: string; question: string; answer: string; me: string }) =>
+    id
+      ? unwrap(await supabase.from('academy_faq').update({ question: f.question, answer: f.answer }).eq('id', id).select('id'))
+      : unwrap(await supabase.from('academy_faq').insert({ path_id: f.path_id, question: f.question, answer: f.answer, created_by: f.me }).select('id')),
+  );
+}
+
+export function useDeleteFaq() {
+  return useAcademyMutation(async (id: string) => unwrap(await supabase.from('academy_faq').delete().eq('id', id).select('id')));
+}
+
+export function useMostAsked(enabled = true) {
+  return useQuery({
+    queryKey: ['academy', 'most-asked'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('academy_most_asked', {})) as AcademyMostAsked[],
+  });
+}
+
+export function usePersonTime(enabled = true) {
+  return useQuery({
+    queryKey: ['academy', 'person-time'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('academy_person_time')) as AcademyPersonTime[],
+  });
 }

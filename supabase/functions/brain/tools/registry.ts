@@ -9,6 +9,7 @@ import { factoryTools, orderTools } from './operations.ts';
 import { marketingTools, teamTools } from './growth.ts';
 import moneyTools from './money.ts';
 import salesTools from './sales.ts';
+import trainingTools from './training.ts';
 import type { BrainTool, Role } from './types.ts';
 
 export type Department = { key: string; name: string; roles: Role[]; tools: BrainTool[] };
@@ -20,6 +21,7 @@ export const DEPARTMENTS: Department[] = [
   { key: 'money', name: 'Money (invoices, payments)', roles: [], tools: moneyTools },
   { key: 'marketing', name: 'Marketing (sources, campaigns, spend)', roles: [], tools: marketingTools },
   { key: 'team', name: 'Team (scores, day reports, tasks)', roles: ['sales', 'despatch', 'factory'], tools: teamTools },
+  { key: 'training', name: 'Training (Academy progress, scores, time, weak spots)', roles: ['sales', 'despatch', 'factory'], tools: trainingTools },
 ];
 
 const ALL_TOOLS = DEPARTMENTS.flatMap((d) => d.tools);

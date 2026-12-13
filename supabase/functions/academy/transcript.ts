@@ -39,7 +39,7 @@ function clean(text: string): string {
  * where a time sits on its own line before its text). Plain text with no times becomes one piece.
  */
 export function parseCaptions(raw: string): Segment[] {
-  const text = raw.replace(/\r\n?/g, '\n').replace(/^﻿/, '').trim();
+  const text = raw.replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '').trim();
   if (!text) return [];
 
   // SRT / VTT: "00:00:01,000 --> 00:00:04,000" then text lines until a blank line.

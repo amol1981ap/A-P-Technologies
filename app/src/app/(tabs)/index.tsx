@@ -10,6 +10,7 @@ import { addDaysIso, formatInr, formatNum, isPriced, totals } from '@/lib/calc';
 import { followUpState } from '@/lib/followups';
 import { useDespatches, useFinishedStock, useOrders, useProductionEntries, useRawStock } from '@/lib/ops-queries';
 import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
+import { TrainingToday, useTrainingNeeds } from '@/components/academy/training-today';
 import { AskBrainButton } from '@/components/brain';
 import { useCalling } from '@/components/calling';
 import { MyTasks } from '@/components/my-tasks';
@@ -79,6 +80,7 @@ function DespatchToday({ firstName }: { firstName: string }) {
           ))}
         </Card>
       ) : null}
+      <TrainingToday />
       <MyTasks />
     </Screen>
   );
@@ -120,6 +122,7 @@ function FactoryToday({ firstName }: { firstName: string }) {
           ))}
         </Card>
       ) : null}
+      <TrainingToday />
       <MyTasks />
     </Screen>
   );
@@ -304,6 +307,8 @@ function SalesToday({ firstName }: { firstName: string }) {
 
   const loading = leads.isLoading || quotes.isLoading;
   const isSales = !isOwner;
+  const trainingNeeds = useTrainingNeeds(isOwner);
+  const ownerNeeds = useMemo(() => [...view.needs, ...trainingNeeds].sort((a, b) => a.rank - b.rank), [view.needs, trainingNeeds]);
 
   return (
     <Screen>
@@ -313,7 +318,7 @@ function SalesToday({ firstName }: { firstName: string }) {
       {isOwner ? <OwnerBusiness pipeline={view.pipeline} /> : null}
 
       {isOwner ? (
-        <NeedsList needs={view.needs} loading={loading} showAll={showAll} setShowAll={setShowAll} title="Needs your attention" />
+        <NeedsList needs={ownerNeeds} loading={loading} showAll={showAll} setShowAll={setShowAll} title="Needs your attention" />
       ) : null}
 
       {isOwner ? <Label style={styles.section}>Your calls</Label> : null}
@@ -382,6 +387,7 @@ function SalesToday({ firstName }: { firstName: string }) {
       ) : null}
 
       {isSales ? <DayReportCard userId={profile?.id} missed={view.missed} /> : null}
+      {isSales ? <TrainingToday /> : null}
     </Screen>
   );
 }
