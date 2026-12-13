@@ -12,7 +12,7 @@
 import { adminClient, bearer, corsHeaders, json, userClient } from '../_shared/common.ts';
 import { analyseLeads } from './analyst.ts';
 import { ask, BRIEF_QUESTION, BrainError, cancel, confirm, type Turn } from './brain.ts';
-import { MAX_QUESTION_CHARS, MissingKeyError } from './config.ts';
+import { claudeProblem, MAX_QUESTION_CHARS, MissingKeyError } from './config.ts';
 import type { Person, Role, ToolContext } from './tools/types.ts';
 
 type Body =
@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
     await log(admin, { user_id: me.id, kind: body.action === 'analyse' ? 'analyse' : body.action === 'brief' ? 'brief' : 'ask',
       question: body.action === 'ask' ? String(body.question ?? '').slice(0, 500) : body.action, answer: (e as Error).message.slice(0, 500),
       tools: [], model: null, cost_usd: 0, ms: Date.now() - started, ok: false });
-    return json({ error: 'The Brain could not answer just now. Try again in a minute.' }, 500);
+    const known = claudeProblem((e as Error).message);
+    return json({ error: known ?? 'The Brain could not answer just now. Try again in a minute.' }, known ? 503 : 500);
   }
 });
 

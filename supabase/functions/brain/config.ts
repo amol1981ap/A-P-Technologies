@@ -83,3 +83,15 @@ export function nowInIndia(): string {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE,
   });
 }
+
+/** A plain message for Claude account problems the owner can fix, or null for anything else. */
+export function claudeProblem(message: string): string | null {
+  if (/credit balance is too low/i.test(message)) {
+    return 'The Claude account is out of credit, so the Brain cannot answer. The owner adds credit at console.anthropic.com › Plans & Billing; answers work again straight after.';
+  }
+  if (/invalid x-api-key|authentication_error/i.test(message)) {
+    return 'Claude did not accept the API key. The owner checks ANTHROPIC_API_KEY in Supabase › Edge Functions › Secrets.';
+  }
+  if (/overloaded|rate_limit/i.test(message)) return 'Claude is busy right now. Try again in a minute.';
+  return null;
+}

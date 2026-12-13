@@ -6,6 +6,7 @@ import type Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 import { ask } from './brain.ts';
+import { claudeProblem } from './config.ts';
 import { toolsFor } from './tools/registry.ts';
 import { day, forClaude, redact, type ToolContext } from './tools/types.ts';
 
@@ -160,4 +161,10 @@ Deno.test('training periods are India-time weeks and months', async () => {
   assertEquals(periodDates('month', late), { from: '2026-12-01', to: '2026-12-14' });
   assertEquals(periodDates('last_month', late), { from: '2026-11-01', to: '2026-11-30' });
   assertEquals(periodDates('week', new Date('2026-12-13T06:00:00Z')), { from: '2026-12-07', to: '2026-12-13' });
+});
+
+Deno.test('Claude account problems become plain messages', () => {
+  assertStringIncludes(claudeProblem('400 Your credit balance is too low to access the Anthropic API.')!, 'out of credit');
+  assertStringIncludes(claudeProblem('401 invalid x-api-key')!, 'ANTHROPIC_API_KEY');
+  assertEquals(claudeProblem('something else broke'), null);
 });
