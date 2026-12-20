@@ -7,11 +7,14 @@ import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Field, Header, L
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import type { HiringApplication, HiringL1, HiringPosition, HiringStage, HiringValues } from '@/lib/database.types';
+import { formatDate } from '@/lib/calc';
+import type { HiringApplication, HiringL1, HiringL2, HiringOffer, HiringPosition, HiringStage, HiringValues } from '@/lib/database.types';
 import { INTEGRITY_LABEL, LANG_LABEL, ROAD, STAGE_LABEL, VERDICT_LABEL, VERDICT_TEXT, dayText, eventText, sourceLabel } from '@/lib/hiring/labels';
 import { copyOrShare, testLink } from '@/lib/hiring/links';
 import { MESSAGE_LABEL, callPhone, messageText, messagesFor, openWhatsApp, type MessageKind } from '@/lib/hiring/messages';
-import { cvLink, useAddNote, useApplication, usePosition, useSetStage, useValuesItems, useValuesReset } from '@/lib/hiring/queries';
+import { cvLink, useAddNote, useApplication, useCanL2, usePosition, useSetStage, useValuesItems, useValuesReset } from '@/lib/hiring/queries';
+import { L2_DECISION_LABEL, TASK_KIND_LABEL, TASK_VERDICT_TEXT, WALK_BAND_TEXT } from '@/lib/hiring/round2';
+import { useTeam } from '@/lib/queries';
 import { AREAS, AREA_LABEL, BAND_TEXT, DECISION_LABEL, WEIGHTS, rupees } from '@/lib/hiring/scoring';
 
 export default function CandidateScreen() {
@@ -25,6 +28,7 @@ export default function CandidateScreen() {
 function Candidate() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isOwner } = useAuth();
+  const canL2 = useCanL2();
   const data = useApplication(id);
   const position = usePosition(data.data?.app.position_id);
   const setStage = useSetStage();
@@ -34,7 +38,7 @@ function Candidate() {
 
   if (data.isLoading || position.isLoading) return <Loading />;
   if (!data.data || !position.data) return <Screen nested><ErrorText>{data.error?.message ?? 'Candidate not found.'}</ErrorText></Screen>;
-  const { app, candidate, l1, events, values } = data.data;
+  const { app, candidate, l1, events, values, l2, offer } = data.data;
   const pos = position.data;
 
   const move = (stage: HiringStage, label: string) =>
@@ -83,6 +87,12 @@ function Candidate() {
 
       {l1 ? <L1Card l1={l1} profile={app.profile} /> : null}
 
+      {l2 ? <L2Card l2={l2} total={pos.l2_groups.length} /> : null}
+
+      {offer ? <OfferCard offer={offer} /> : null}
+
+      {app.stage === 'hired' ? <HiredCard app={app} /> : null}
+
       <Card style={{ gap: 10 }}>
         <Label>Next step</Label>
         {callOpen ? (
@@ -91,9 +101,38 @@ function Candidate() {
             <Button label={l1?.status === 'draft' ? 'Continue L1 call' : 'Start L1 call'} onPress={() => router.push({ pathname: '/more/hiring/call', params: { id: app.id } })} />
           </>
         ) : app.stage === 'l2' ? (
-          <Body>{`Round 2 with the owner: ${pos.l2_kind === 'roleplay' ? 'a role play' : pos.l2_kind === 'written' ? 'a written task' : 'a hands-on task'}. The round 2 scorecard comes in the next phase; for now note the result below.`}</Body>
+          l2?.status === 'done' ? (
+            isOwner ? (
+              <>
+                <Body>{`Round 2 is finished${l2.decision ? ` · ${L2_DECISION_LABEL[l2.decision]}` : ''}. Prepare the offer: the letters are made from it.`}</Body>
+                <Button label={offer ? 'Open the offer' : 'Prepare the offer'} onPress={() => router.push({ pathname: '/more/hiring/offer', params: { id: app.id } })} />
+              </>
+            ) : (
+              <Body>Round 2 is finished. The owner makes the offer.</Body>
+            )
+          ) : (
+            <>
+              <Body>{`Round 2: ${TASK_KIND_LABEL[pos.l2_kind].toLowerCase()} and the career walk (about 60 minutes).`}</Body>
+              {canL2 ? (
+                <Button label={l2 ? 'Continue round 2' : 'Start round 2'} onPress={() => router.push({ pathname: '/more/hiring/round2', params: { id: app.id } })} />
+              ) : (
+                <Body muted size={13}>The owner takes round 2.</Body>
+              )}
+            </>
+          )
         ) : app.stage === 'offer' ? (
-          <Body>Offer made. Mark hired when they accept and give a joining date.</Body>
+          isOwner ? (
+            <>
+              <Body>{offer?.status === 'accepted' ? 'Offer accepted. Finish the joining steps: login, Academy path and first week.' : 'Offer sent. Record the answer when they reply.'}</Body>
+              {offer?.status === 'accepted' ? (
+                <Button label="Joining steps ›" onPress={() => router.push({ pathname: '/more/hiring/hire', params: { id: app.id } })} />
+              ) : (
+                <Button label="Open the offer" onPress={() => router.push({ pathname: '/more/hiring/offer', params: { id: app.id } })} />
+              )}
+            </>
+          ) : (
+            <Body>Offer made. Waiting for the candidate’s answer.</Body>
+          )
         ) : closed ? (
           <Body muted>{app.stage === 'hired' ? 'Hired.' : 'Not selected.'}</Body>
         ) : (
@@ -107,8 +146,6 @@ function Candidate() {
             {app.stage === 'hold' || app.stage === 'pool' ? (
               <Button size="small" variant="secondary" label={l1?.status === 'done' ? 'Back to round 2' : 'Back to L1'} onPress={() => move(l1?.status === 'done' ? 'l2' : 'l1', 'Brought back')} />
             ) : null}
-            {isOwner && app.stage === 'l2' ? <Button size="small" label="Make offer" onPress={() => move('offer', 'Offer made')} /> : null}
-            {isOwner && app.stage === 'offer' ? <Button size="small" label="Mark hired" onPress={() => move('hired', 'Accepted the offer')} /> : null}
             <Button size="small" variant="urgent" label="Not selected" onPress={() => move('rejected', 'Not selected')} />
           </View>
         ) : null}
@@ -332,6 +369,58 @@ function ValuesCard({ values, app, link, onSend }: { values: HiringValues | null
         : null}
       {retake}
       <ErrorText>{reset.error?.message}</ErrorText>
+    </Card>
+  );
+}
+
+function L2Card({ l2, total }: { l2: HiringL2; total: number }) {
+  const c = useTheme();
+  const pct = (v: number | null) => (v != null ? `${Math.round(v)}%` : '—');
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Label>{l2.status === 'done' ? 'Round 2 result' : 'Round 2 · in progress'}</Label>
+        {l2.decision ? <Chip tone={l2.decision === 'offer' ? 'calm' : l2.decision === 'hold' ? 'neutral' : 'attention'}>{L2_DECISION_LABEL[l2.decision]}</Chip> : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Body size={14} style={{ flex: 1 }}>{`${TASK_KIND_LABEL[l2.task_kind]} · ${l2.task_passed ?? 0} of ${total} groups passed`}</Body>
+        {l2.task_verdict ? <Chip tone={l2.task_verdict === 'proceed' ? 'calm' : l2.task_verdict === 'hold' ? 'neutral' : 'attention'}>{l2.task_consent === 'no' ? 'Refused' : l2.task_knockout ? 'Knockout' : TASK_VERDICT_TEXT[l2.task_verdict]}</Chip> : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <BigNumber tone={l2.band === 'C' ? 'attention' : undefined}>{l2.weighted != null ? Math.round(l2.weighted) : '—'}</BigNumber>
+        <Body muted>/ 100 career walk</Body>
+      </View>
+      <Body weight="medium">{l2.integrity_ko ? 'Integrity knockout → C · do not hire' : l2.band ? WALK_BAND_TEXT[l2.band] : 'Not scored yet'}</Body>
+      <Body size={13} muted>{`Will ${pct(l2.will_pct)} · Values ${pct(l2.values_pct)} · Results ${pct(l2.results_pct)} · roles ${l2.a_roles} A / ${l2.b_roles} B / ${l2.c_roles} C · boss ${l2.avg_boss ?? '—'}`}</Body>
+      {l2.strengths ? <Body size={14}>{`+ ${l2.strengths}`}</Body> : null}
+      {l2.concerns ? <Body size={14} style={{ color: c.attentionText }}>{`− ${l2.concerns}`}</Body> : null}
+      {l2.recommendation ? <Body size={14} weight="medium">{l2.recommendation}</Body> : null}
+    </Card>
+  );
+}
+
+function OfferCard({ offer }: { offer: HiringOffer }) {
+  const label = { draft: 'Draft', sent: 'Sent', accepted: 'Accepted', declined: 'Declined' }[offer.status];
+  return (
+    <Card style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Label>{`Offer · ${offer.ref_no}`}</Label>
+        <Chip tone={offer.status === 'accepted' ? 'calm' : offer.status === 'declined' ? 'attention' : 'neutral'}>{label}</Chip>
+      </View>
+      <Body size={14}>{`${offer.designation} · ${rupees(offer.monthly_salary)} a month · joining ${formatDate(offer.joining_date)}`}</Body>
+      {offer.status === 'declined' && offer.decline_reason ? <Body size={13} muted>{`Reason: ${offer.decline_reason}`}</Body> : null}
+    </Card>
+  );
+}
+
+function HiredCard({ app }: { app: HiringApplication }) {
+  const team = useTeam();
+  const who = (team.data ?? []).find((p) => p.id === app.hired_user_id);
+  return (
+    <Card style={{ gap: 8 }}>
+      <Label>Joined</Label>
+      <Body size={14}>{`${app.joined_on ? `Joining ${formatDate(app.joined_on)}` : 'Hired'}${who ? ` · Control Centre login: ${who.full_name}${who.phone ? ` (${who.phone})` : ''}` : ''}`}</Body>
+      <Body size={13} muted>Their Academy path and first-week tasks start on the joining date.</Body>
     </Card>
   );
 }

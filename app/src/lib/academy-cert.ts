@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 
 import { formatDate } from './calc';
 import type { AcademyCertificate, CompanySettings } from './database.types';
-import { namedFile } from './quote-pdf';
+import { namedFile, printHtmlOnWeb } from './quote-pdf';
 
 export const VERIFY_PAGE = 'https://ap-technologies-henna.vercel.app/verify.html';
 
@@ -80,7 +80,7 @@ export function certificateHtml(cert: AcademyCertificate, company: Pick<CompanyS
 /** Share sheet with the PDF on phones; print dialog (save as PDF) in the browser. */
 export async function shareCertificatePdf(html: string, code: string) {
   if (Platform.OS === 'web') {
-    await Print.printAsync({ html });
+    await printHtmlOnWeb(html, `Certificate-${code}`);
     return;
   }
   const printed = await Print.printToFileAsync({ html, width: 842, height: 595 });

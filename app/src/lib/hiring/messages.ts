@@ -3,12 +3,14 @@ import { Linking } from 'react-native';
 
 import type { HiringStage } from '../database.types';
 
-export type MessageKind = 'values_invite' | 'l1_invite' | 'l2_invite' | 'hold' | 'reject' | 'pool';
+export type MessageKind = 'values_invite' | 'l1_invite' | 'l2_invite' | 'l2_task' | 'offer_sent' | 'hold' | 'reject' | 'pool';
 
 export const MESSAGE_LABEL: Record<MessageKind, string> = {
   values_invite: 'Values test link',
   l1_invite: 'Invite to the first call',
   l2_invite: 'Invite to round 2',
+  l2_task: 'Round 2 task (24 hours)',
+  offer_sent: 'Offer letter sent',
   hold: 'On hold',
   reject: 'Not selected',
   pool: 'Keep in touch',
@@ -23,6 +25,10 @@ export function messageText(kind: MessageKind, name: string, position: string, l
       return `Namaste ${first}, thank you for applying for ${position} at A P Technologies, Kolhapur. We would like to speak with you for about 20 minutes. Please reply with a time that suits you today or tomorrow.`;
     case 'l2_invite':
       return `Namaste ${first}, thank you for the call. We would like to meet you for round 2 for ${position} at A P Technologies. Please reply with a day this week that suits you, and we will share the address.`;
+    case 'l2_task':
+      return `Namaste ${first}, as discussed, here is your round 2 task for ${position} at A P Technologies. Please send it back on this WhatsApp number within 24 hours of this message. If anything is unclear, ask us before you start.`;
+    case 'offer_sent':
+      return `Namaste ${first}, congratulations! We are happy to offer you the position of ${position} at A P Technologies, Kolhapur. Your offer letter is attached. Please read it, and reply to confirm your acceptance${link ? ` by ${link}` : ''}. Call us if you have any questions.`;
     case 'hold':
       return `Namaste ${first}, thank you for your time. We are still speaking with other candidates for ${position} and will get back to you within a week.`;
     case 'reject':
@@ -41,7 +47,7 @@ export function messagesFor(stage: HiringStage, testDone = true): MessageKind[] 
     case 'l1':
       return ['l1_invite', 'reject'];
     case 'l2':
-      return ['l2_invite'];
+      return ['l2_invite', 'l2_task'];
     case 'hold':
       return ['hold', 'reject'];
     case 'pool':

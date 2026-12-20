@@ -34,6 +34,9 @@ export default function MoreLayout() {
       <Stack.Screen name="hiring/add" options={{ title: 'Add candidate' }} />
       <Stack.Screen name="hiring/candidate" options={{ title: 'Candidate' }} />
       <Stack.Screen name="hiring/call" options={{ title: 'L1 call', gestureEnabled: false }} />
+      <Stack.Screen name="hiring/round2" options={{ title: 'Round 2', gestureEnabled: false }} />
+      <Stack.Screen name="hiring/offer" options={{ title: 'Offer' }} />
+      <Stack.Screen name="hiring/hire" options={{ title: 'Joining' }} />
       <Stack.Screen name="hiring/positions" options={{ title: 'Positions' }} />
       <Stack.Screen name="hiring/position" options={{ title: 'Hiring bible' }} />
       <Stack.Screen name="hiring/position-edit" options={{ title: 'Edit position' }} />

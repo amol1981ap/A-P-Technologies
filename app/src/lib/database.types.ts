@@ -927,6 +927,9 @@ export type HiringApplication = {
   apply_note: string;
   /** Path in the private hiring-cv bucket. */
   cv_path: string | null;
+  /** The Control Centre login of the person once hired. */
+  hired_user_id: string | null;
+  joined_on: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -987,6 +990,86 @@ export type HiringL1 = {
   finished_at: string | null;
   updated_at: string;
 };
+export type HiringRoleRead = 'A' | 'B' | 'C';
+/** One stop on the round 2 career walk. */
+export type HiringWalkJob = {
+  company: string;
+  years: string;
+  answers: string[];
+  boss: number | null;
+  role: HiringRoleRead | null;
+  will: number;
+  values: number;
+  results: number;
+};
+export type HiringWalkQuestion = { mode: HiringProfileKind; sort: number; prompt: string };
+export type HiringL2Decision = 'offer' | 'hold' | 'reject';
+export type HiringL2 = {
+  id: string;
+  application_id: string;
+  interviewer_id: string | null;
+  task_kind: 'roleplay' | 'written' | 'practical';
+  task_consent: 'yes' | 'no' | null;
+  task_sent_at: string | null;
+  task_due_at: string | null;
+  task_received_at: string | null;
+  task_groups: (boolean | null)[];
+  task_knockout: boolean;
+  task_passed: number | null;
+  task_verdict: HiringDecision | null;
+  task_notes: string;
+  walk_mode: HiringProfileKind;
+  walk: HiringWalkJob[];
+  will_pct: number | null;
+  values_pct: number | null;
+  results_pct: number | null;
+  weighted: number | null;
+  a_roles: number;
+  b_roles: number;
+  c_roles: number;
+  avg_boss: number | null;
+  integrity_ko: boolean;
+  band: HiringBand | null;
+  strengths: string;
+  concerns: string;
+  recommendation: string;
+  decision: HiringL2Decision | null;
+  status: 'draft' | 'done';
+  started_at: string;
+  finished_at: string | null;
+  updated_at: string;
+};
+export type HiringOfferStatus = 'draft' | 'sent' | 'accepted' | 'declined';
+export type HiringOffer = {
+  id: string;
+  application_id: string;
+  ref_no: string;
+  designation: string;
+  department: string;
+  reports_to: string;
+  location: string;
+  working_days: string;
+  working_hours: string;
+  monthly_salary: number;
+  incentive: string;
+  joining_date: string;
+  accept_by: string | null;
+  probation_days: number;
+  probation_notice_days: number;
+  notice_days: number;
+  duties: string[];
+  signatory_name: string;
+  signatory_title: string;
+  candidate_address: string;
+  status: HiringOfferStatus;
+  sent_at: string | null;
+  answered_at: string | null;
+  decline_reason: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type HiringOfferInput = Partial<Omit<HiringOffer, 'id' | 'application_id' | 'ref_no' | 'status' | 'sent_at' | 'answered_at' | 'decline_reason' | 'created_by' | 'created_at' | 'updated_at'>>;
 export type HiringEvent = { id: string; application_id: string; kind: string; detail: string; by_id: string | null; at: string };
 export type HiringScore = {
   will: number | null;
@@ -1062,6 +1145,9 @@ export type Database = {
       hiring_values: Table<HiringValues, never, never>;
       hiring_values_items: Table<HiringValuesItem, never, Partial<Pick<HiringValuesItem, 'stem' | 'sub' | 'options' | 'theme' | 'active'>>>;
       hiring_values_key: Table<HiringValuesKey, never, never>;
+      hiring_walk_questions: Table<HiringWalkQuestion, HiringWalkQuestion, Partial<Pick<HiringWalkQuestion, 'prompt'>>>;
+      hiring_l2: Table<HiringL2, never, never>;
+      hiring_offers: Table<HiringOffer, never, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -1151,6 +1237,11 @@ export type Database = {
         };
         Returns: HiringScore;
       };
+      hiring_save_l2: { Args: { p_app: string; p: Record<string, unknown>; p_finish?: boolean; p_decision?: HiringL2Decision | null }; Returns: HiringL2 };
+      hiring_save_offer: { Args: { p_app: string; p: HiringOfferInput }; Returns: HiringOffer };
+      hiring_offer_status: { Args: { p_app: string; p_status: 'sent' | 'accepted' | 'declined'; p_reason?: string | null }; Returns: HiringOffer };
+      hiring_complete_hire: { Args: { p_app: string; p_user: string; p_start: string; p_path?: string | null }; Returns: { tasks: number; path: string | null } };
+      hiring_can_l2: { Args: Record<string, never>; Returns: boolean };
     };
     Enums: {
       app_role: AppRole;

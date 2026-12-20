@@ -123,6 +123,14 @@ function StageCard({ stage, rows, titles }: { stage: HiringStage; rows: Pipeline
 }
 
 function RowChip({ row }: { row: PipelineRow }) {
+  if (row.stage === 'hired') return <Chip tone="calm">{row.joined_on ? `Joins ${dayText(row.joined_on)}` : 'Hired'}</Chip>;
+  if (row.stage === 'offer') return <Chip tone="calm">Offer sent</Chip>;
+  const l2 = row.l2;
+  if (l2) {
+    if (l2.status === 'draft') return <Chip tone="neutral">Round 2 in progress</Chip>;
+    if (l2.task_verdict === 'reject') return <Chip tone="attention">Task not passed</Chip>;
+    return <Chip tone={l2.band === 'C' ? 'attention' : l2.band === 'B' ? 'neutral' : 'calm'}>{`R2 ${l2.band ?? '—'} · ${Math.round(l2.weighted ?? 0)}`}</Chip>;
+  }
   const l1 = row.l1;
   const v = row.values;
   if (!l1) {

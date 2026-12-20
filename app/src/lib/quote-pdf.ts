@@ -82,10 +82,46 @@ export function quoteHtml(args: { company: CompanySettings; party: Party | null;
 </body></html>`;
 }
 
+/**
+ * Browser printing of a generated document. expo-print on the web only calls window.print(), which
+ * prints the app screen and ignores the HTML, so the document goes into a hidden frame and that frame
+ * is printed instead (the browser's dialog offers "Save as PDF"). `title` names the saved file.
+ */
+export function printHtmlOnWeb(html: string, title: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    const titled = html.includes('<title>') ? html : html.replace(/<head>/i, `<head><title>${title.replace(/[<&>]/g, '')}</title>`);
+    frame.srcdoc = titled;
+    frame.onload = () => {
+      const win = frame.contentWindow;
+      if (!win) {
+        frame.remove();
+        reject(new Error('Could not open the print view.'));
+        return;
+      }
+      const done = () => {
+        setTimeout(() => frame.remove(), 500);
+        resolve();
+      };
+      win.addEventListener('afterprint', done, { once: true });
+      // Let fonts and layout settle before the dialog opens.
+      setTimeout(() => {
+        win.focus();
+        win.print();
+        // Some browsers never fire afterprint; resolve anyway once the dialog returns.
+        setTimeout(done, 1000);
+      }, 250);
+    };
+    document.body.appendChild(frame);
+  });
+}
+
 /** Opens the share sheet with a PDF (phones) or the print dialog (browser). Resolves when it closes. */
 export async function shareQuotePdf(html: string, fileLabel: string) {
   if (Platform.OS === 'web') {
-    await Print.printAsync({ html });
+    await printHtmlOnWeb(html, fileLabel);
     return;
   }
   const printed = await Print.printToFileAsync({ html, width: 595, height: 842 });
