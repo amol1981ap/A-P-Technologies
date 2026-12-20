@@ -78,6 +78,7 @@ function Pipeline() {
       <Card style={{ paddingVertical: Spacing.one }}>
         <LinkRow first title="Positions" detail="Each role’s bible: questions, ideal answers, red flags, round 2, job links" onPress={() => router.push('/more/hiring/positions')} />
         <LinkRow title="Careers page" detail="What candidates see on our website" onPress={() => Linking.openURL(careersLink()).catch(() => undefined)} />
+        {isOwner ? <LinkRow title="Insights" detail="Funnel, best sources, time to hire, interviewer consistency" onPress={() => router.push('/more/hiring/insights')} /> : null}
         {isOwner ? <LinkRow title="Interviewers" detail="Who can take L1 calls and see candidates" onPress={() => router.push('/more/hiring/team')} /> : null}
         {isOwner ? <LinkRow title="Reference library" detail="The original kit, read-only, for you only" onPress={() => router.push('/more/hiring/reference')} /> : null}
       </Card>

@@ -41,6 +41,7 @@ export default function MoreLayout() {
       <Stack.Screen name="hiring/position" options={{ title: 'Hiring bible' }} />
       <Stack.Screen name="hiring/position-edit" options={{ title: 'Edit position' }} />
       <Stack.Screen name="hiring/question-edit" options={{ title: 'Question' }} />
+      <Stack.Screen name="hiring/insights" options={{ title: 'Hiring insights' }} />
       <Stack.Screen name="hiring/team" options={{ title: 'Interviewers' }} />
       <Stack.Screen name="hiring/reference" options={{ title: 'Reference library' }} />
       <Stack.Screen name="hiring/reference-view" options={{ title: 'Reference' }} />

@@ -78,6 +78,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Pipeline', path: '/more/hiring', roles: ALL, hiring: true, also: ['/more/hiring/add', '/more/hiring/candidate', '/more/hiring/call'] },
       { label: 'Positions', path: '/more/hiring/positions', roles: ALL, hiring: true, also: ['/more/hiring/position', '/more/hiring/position-edit', '/more/hiring/question-edit'] },
+      { label: 'Insights', path: '/more/hiring/insights', roles: OWNER },
       { label: 'Interviewers', path: '/more/hiring/team', roles: OWNER },
       { label: 'Reference library', path: '/more/hiring/reference', roles: OWNER, also: ['/more/hiring/reference-view'] },
     ],

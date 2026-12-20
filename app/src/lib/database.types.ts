@@ -1070,6 +1070,16 @@ export type HiringOffer = {
   updated_at: string;
 };
 export type HiringOfferInput = Partial<Omit<HiringOffer, 'id' | 'application_id' | 'ref_no' | 'status' | 'sent_at' | 'answered_at' | 'decline_reason' | 'created_by' | 'created_at' | 'updated_at'>>;
+export type HiringInsights = {
+  total: number;
+  funnel: { key: string; label: string; n: number }[];
+  stages: Partial<Record<HiringStage, number>>;
+  sources: { source: string; applied: number; passed_l1: number; round2: number; offers: number; hired: number; pass_rate: number | null }[];
+  speed: { to_first_call: number | null; l1_to_r2: number | null; offer_answer: number | null; to_hire: number | null; hired_count: number };
+  waiting: { call_overdue: number; call_due: number; round2: number; offer_to_make: number; offer_answer: number; joining: number };
+  interviewers: { name: string; calls: number; avg: number | null; spread: number | null; proceed_pct: number; proceeds_checked: number; agreed: number }[];
+  values_test: { done: number; avg_pct: number | null; advance: number; borderline: number; decline: number };
+};
 export type HiringEvent = { id: string; application_id: string; kind: string; detail: string; by_id: string | null; at: string };
 export type HiringScore = {
   will: number | null;
@@ -1242,6 +1252,7 @@ export type Database = {
       hiring_offer_status: { Args: { p_app: string; p_status: 'sent' | 'accepted' | 'declined'; p_reason?: string | null }; Returns: HiringOffer };
       hiring_complete_hire: { Args: { p_app: string; p_user: string; p_start: string; p_path?: string | null }; Returns: { tasks: number; path: string | null } };
       hiring_can_l2: { Args: Record<string, never>; Returns: boolean };
+      hiring_insights: { Args: { p_position?: string | null; p_days?: number | null }; Returns: HiringInsights };
     };
     Enums: {
       app_role: AppRole;

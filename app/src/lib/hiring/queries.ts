@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '../auth';
 import type {
+  HiringInsights,
   HiringApplication,
   HiringCandidate,
   HiringDecision,
@@ -184,6 +185,14 @@ export function useWalkQuestions() {
     queryKey: ['hiring', 'walk-questions'],
     staleTime: 10 * 60_000,
     queryFn: async () => (unwrap(await supabase.from('hiring_walk_questions').select('*')) as HiringWalkQuestion[]).sort((a, b) => a.sort - b.sort),
+  });
+}
+
+/** Owner's hiring numbers for one position (or all) over the last `days` days (0 = all time). */
+export function useHiringInsights(position: string | null, days: number) {
+  return useQuery({
+    queryKey: ['hiring', 'insights', position, days],
+    queryFn: async () => unwrap(await supabase.rpc('hiring_insights', { p_position: position, p_days: days })) as HiringInsights,
   });
 }
 

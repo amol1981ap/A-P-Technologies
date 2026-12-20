@@ -34,6 +34,8 @@ Deno.test('each role gets only its departments and tools', () => {
   const factory = names('factory');
   assert(!factory.includes('find_leads') && factory.includes('factory_overview') && factory.includes('team_overview'));
   assert(factory.includes('training_progress') && sales.includes('training_scoreboard') && owner.includes('training_weak_spots'));
+  assert(owner.includes('hiring_overview') && owner.includes('hiring_queue') && sales.includes('hiring_queue'));
+  assert(!sales.includes('hiring_overview') && !factory.includes('hiring_overview'), 'hiring insights are owner only');
 });
 
 Deno.test('tool list sent to Claude is sorted and marks changes', () => {
