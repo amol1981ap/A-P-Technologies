@@ -51,7 +51,6 @@ function Call() {
         knockouts: l1?.knockouts ?? [],
         summary: l1?.summary ?? '',
         profile: app.profile,
-        startedAt: l1?.started_at ?? null,
       }}
     />
   );
@@ -63,7 +62,6 @@ type Start = {
   knockouts: string[];
   summary: string;
   profile: HiringProfileKind;
-  startedAt: string | null;
 };
 
 function Runner({ appId, name, positionTitle, questions, start }: { appId: string; name: string; positionTitle: string; questions: HiringQuestion[]; start: Start }) {
@@ -79,7 +77,8 @@ function Runner({ appId, name, positionTitle, questions, start }: { appId: strin
   const [error, setError] = useState<string | null>(null);
 
   // Call clock and the time on this question.
-  const [startMs] = useState(() => (start.startedAt ? new Date(start.startedAt).getTime() : Date.now()));
+  // Clock for this sitting (a call resumed the next day starts again from zero).
+  const [startMs] = useState(() => Date.now());
   const [qStart, setQStart] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

@@ -17,7 +17,7 @@ export default function ReferenceViewScreen() {
 function Viewer() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const doc = useReferenceText(name);
-  const title = (name ?? '').split('/').pop()?.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ') ?? 'Reference';
+  const title = (name ?? '').split('/').pop()?.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()) ?? 'Reference';
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
       <Stack.Screen options={{ title }} />
