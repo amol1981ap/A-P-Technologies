@@ -61,6 +61,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Receivables', path: '/money', roles: OWNER, also: ['/money/invoice', '/money/new-invoice'], badge: 'recovery' },
       { label: 'GST sheet', path: '/money/gst', roles: OWNER },
+      { label: 'Incentives', path: '/money/incentives', roles: OWNER },
     ],
   },
   {

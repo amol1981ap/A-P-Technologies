@@ -1070,6 +1070,39 @@ export type HiringOffer = {
   updated_at: string;
 };
 export type HiringOfferInput = Partial<Omit<HiringOffer, 'id' | 'application_id' | 'ref_no' | 'status' | 'sent_at' | 'answered_at' | 'decline_reason' | 'created_by' | 'created_at' | 'updated_at'>>;
+export type IncentiveKind = 'sales' | 'operator' | 'supervisor' | 'quality' | 'despatch';
+export type IncentiveSettings = {
+  sales_pct: number; discount_pct: number; new_customer_pct: number; quarter_target: number; quarter_bonus: number;
+  petrol_per_km: number; default_target_m: number; scrap_max_pct: number; scrap_extra_pct: number; full_days: number;
+  late_limit: number; operator_base: number; operator_extra: number; supervisor_base: number; supervisor_extra: number;
+  quality_bonus: number; despatch_bonus: number;
+};
+export type IncentiveStaff = { profile_id: string; kind: IncentiveKind; updated_at: string };
+export type IncentiveMonth = { month: string; target_m: number | null; safety_incident: boolean; process_fail: boolean; note: string; updated_at: string };
+export type IncentiveEntry = {
+  month: string; profile_id: string; days_present: number | null; late_count: number | null; km: number | null;
+  ok: boolean; adjustment: number; note: string; updated_at: string;
+};
+export type IncentiveLine = { invoice_no: string; party: string | null; received_on: string; pre_gst: number; discounted: boolean; first_order: boolean; earned: number };
+export type IncentivePerson = {
+  profile_id: string; name: string; kind: IncentiveKind; days_present: number | null; late_count: number | null; km: number | null;
+  ok: boolean; adjustment: number; note: string; factor: number | null; earned: number; quarter: number; petrol: number; total: number;
+  collected: number; collected_q: number; lines: IncentiveLine[] | null;
+};
+export type IncentiveSheet = {
+  month: string;
+  settings: IncentiveSettings;
+  factory: {
+    good_m: number; scrap_m: number; scrap_pct: number | null; target_m: number | null; target_set: boolean;
+    hit: boolean; gate: boolean; extra: boolean; safety_incident: boolean; process_fail: boolean; note: string;
+  };
+  quarter_end: boolean;
+  people: IncentivePerson[];
+  total: number;
+  unattributed: number;
+  unassigned: { profile_id: string; name: string; role: AppRole }[];
+};
+
 export type HiringInsights = {
   total: number;
   funnel: { key: string; label: string; n: number }[];
@@ -1145,6 +1178,10 @@ export type Database = {
       academy_certificates: Table<AcademyCertificate, never>;
       academy_faq: Table<AcademyFaq, Pick<AcademyFaq, 'path_id' | 'question' | 'answer' | 'created_by'> & Partial<Pick<AcademyFaq, 'lesson_id' | 'at_seconds'>>, Partial<Pick<AcademyFaq, 'question' | 'answer' | 'lesson_id' | 'at_seconds'>>>;
       academy_doubts: Table<AcademyDoubt, never>;
+      incentive_settings: Table<IncentiveSettings & { id: number; updated_at: string }, Partial<IncentiveSettings>>;
+      incentive_staff: Table<IncentiveStaff, Pick<IncentiveStaff, 'profile_id' | 'kind'>>;
+      incentive_months: Table<IncentiveMonth, Pick<IncentiveMonth, 'month'> & Partial<Omit<IncentiveMonth, 'month'>>>;
+      incentive_entries: Table<IncentiveEntry, Pick<IncentiveEntry, 'month' | 'profile_id'> & Partial<Omit<IncentiveEntry, 'month' | 'profile_id'>>>;
       hiring_members: Table<HiringMember, Pick<HiringMember, 'user_id'> & Partial<Pick<HiringMember, 'can_l1' | 'can_l2'>>>;
       hiring_positions: Table<HiringPosition, Pick<HiringPosition, 'slug' | 'title'> & HiringPositionEdit, HiringPositionEdit>;
       hiring_questions: Table<HiringQuestion, Pick<HiringQuestion, 'code' | 'area' | 'title' | 'prompt'> & HiringQuestionEdit, HiringQuestionEdit>;
@@ -1252,6 +1289,7 @@ export type Database = {
       hiring_offer_status: { Args: { p_app: string; p_status: 'sent' | 'accepted' | 'declined'; p_reason?: string | null }; Returns: HiringOffer };
       hiring_complete_hire: { Args: { p_app: string; p_user: string; p_start: string; p_path?: string | null }; Returns: { tasks: number; path: string | null } };
       hiring_can_l2: { Args: Record<string, never>; Returns: boolean };
+      incentive_sheet: { Args: { p_month: string }; Returns: IncentiveSheet };
       hiring_insights: { Args: { p_position?: string | null; p_days?: number | null }; Returns: HiringInsights };
     };
     Enums: {

@@ -130,6 +130,7 @@ export default function MoneyHome() {
       })}
 
       <Button label="GST sheet for your CA" variant="secondary" onPress={() => router.push('/money/gst')} />
+      <Button label="Incentives for the team" variant="secondary" onPress={() => router.push('/money/incentives')} />
     </Screen>
   );
 }
