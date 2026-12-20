@@ -4,10 +4,12 @@ import { View } from 'react-native';
 import { Body, Button, Card, Chip, Header, Label, LinkRow, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { ROLE_LABEL, useAuth } from '@/lib/auth';
+import { useHiringAccess } from '@/lib/hiring/queries';
 import { displayLogin } from '@/lib/login';
 
 export default function MoreScreen() {
   const { profile, session, role, isOwner, signOut } = useAuth();
+  const hiring = useHiringAccess();
   const canSeeParties = role === 'owner' || role === 'sales' || role === 'despatch';
 
   return (
@@ -34,6 +36,13 @@ export default function MoreScreen() {
         {isOwner ? <LinkRow title="Questions to answer" detail="Training questions the videos could not answer, and the FAQ" onPress={() => router.push('/academy/doubts')} /> : null}
         {isOwner ? <LinkRow title="Academy studio" detail="Make paths, add videos, assign people" onPress={() => router.push('/academy/studio')} /> : null}
       </Card>
+
+      {hiring.allowed ? (
+        <Card style={{ paddingVertical: Spacing.one, marginTop: Spacing.two }}>
+          <LinkRow first title="Hiring" detail="Candidates, L1 calls and each position’s hiring bible" onPress={() => router.push('/more/hiring')} />
+          <LinkRow title="Positions" detail="The bibles: questions, ideal answers, red flags, round 2" onPress={() => router.push('/more/hiring/positions')} />
+        </Card>
+      ) : null}
 
       <Card style={{ paddingVertical: Spacing.one, marginTop: Spacing.two }}>
         <LinkRow first title={isOwner ? 'Tasks' : 'My tasks'} detail={isOwner ? 'Give your team tasks with due dates and photo proof' : 'What the owner has asked you to do'} onPress={() => router.push('/more/tasks')} />

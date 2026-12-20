@@ -13,6 +13,8 @@ export type NavItem = {
   /** Other pages that should light up this item (detail pages). */
   also?: string[];
   badge?: 'calls' | 'recovery';
+  /** Shown only to the owner and the hiring team. */
+  hiring?: boolean;
 };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -72,6 +74,15 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Hiring',
+    items: [
+      { label: 'Pipeline', path: '/more/hiring', roles: ALL, hiring: true, also: ['/more/hiring/add', '/more/hiring/candidate', '/more/hiring/call'] },
+      { label: 'Positions', path: '/more/hiring/positions', roles: ALL, hiring: true, also: ['/more/hiring/position', '/more/hiring/position-edit', '/more/hiring/question-edit'] },
+      { label: 'Interviewers', path: '/more/hiring/team', roles: OWNER },
+      { label: 'Reference library', path: '/more/hiring/reference', roles: OWNER, also: ['/more/hiring/reference-view'] },
+    ],
+  },
+  {
     label: 'Team',
     items: [
       { label: 'Day reports', path: '/more/day-reports', roles: OWNER },
@@ -92,9 +103,10 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export function navFor(role: AppRole | null): NavGroup[] {
+export function navFor(role: AppRole | null, opts: { hiring?: boolean } = {}): NavGroup[] {
   if (!role) return [];
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter((g) => g.items.length > 0);
+  const show = (i: NavItem) => i.roles.includes(role) && (!i.hiring || role === 'owner' || !!opts.hiring);
+  return NAV.map((g) => ({ ...g, items: g.items.filter(show) })).filter((g) => g.items.length > 0);
 }
 
 /** Screens at least this wide get the sidebar. */

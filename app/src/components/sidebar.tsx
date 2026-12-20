@@ -7,6 +7,7 @@ import { FontFamily, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ROLE_LABEL, useAuth } from '@/lib/auth';
 import { callQueue } from '@/lib/calling';
+import { useHiringAccess } from '@/lib/hiring/queries';
 import { recoveryList } from '@/lib/ledger';
 import { useInvoices } from '@/lib/money-queries';
 import { useLeads } from '@/lib/sales-queries';
@@ -17,7 +18,8 @@ export function Sidebar() {
   const { role, profile, signOut } = useAuth();
   const pathname = usePathname();
   const search = useGlobalSearchParams<{ view?: string }>();
-  const groups = navFor(role);
+  const hiring = useHiringAccess();
+  const groups = navFor(role, { hiring: hiring.allowed });
 
   const isActive = (item: NavItem) => {
     if (item.also?.includes(pathname)) return true;

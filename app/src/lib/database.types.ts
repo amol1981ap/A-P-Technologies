@@ -836,6 +836,130 @@ export type AcademyAskReply = {
   reason?: 'no_transcripts' | 'not_in_videos' | 'unavailable';
 };
 
+// ───────── Hiring (see docs/HIRING_PLAN.md) ─────────
+export type HiringArea = 'will' | 'values' | 'results' | 'skills';
+export type HiringStage = 'new' | 'values' | 'l1' | 'l2' | 'offer' | 'hired' | 'hold' | 'pool' | 'rejected';
+export type HiringProfileKind = 'experienced' | 'fresher';
+export type HiringDecision = 'proceed' | 'hold' | 'reject';
+export type HiringKnockout = 'none' | 'score_one' | 'checkbox';
+export type HiringBand = 'A' | 'B' | 'C';
+export type HiringMember = { user_id: string; can_l1: boolean; can_l2: boolean; created_at: string };
+export type HiringL2Group = { title: string; checks: string[]; knockout?: string };
+export type HiringOnboardingStep = { day: string; what: string };
+export type HiringPosition = {
+  id: string;
+  slug: string;
+  title: string;
+  department: string;
+  status: 'open' | 'draft' | 'closed';
+  location: string;
+  work_mode: string;
+  timings: string;
+  experience: string;
+  pay_min: number | null;
+  pay_max: number | null;
+  pay_flag_above: number | null;
+  incentive: string;
+  one_liner: string;
+  about: string;
+  jd: string[];
+  requirements: string[];
+  hard_filters: string[];
+  sourcing: string[];
+  green_flags: string[];
+  red_flags: string[];
+  l2_kind: 'roleplay' | 'written' | 'practical';
+  l2_brief: string;
+  l2_groups: HiringL2Group[];
+  onboarding: HiringOnboardingStep[];
+  academy_path_id: string | null;
+  sort: number;
+  created_at: string;
+  updated_at: string;
+};
+export type HiringQuestion = {
+  id: string;
+  position_id: string | null;
+  code: string;
+  area: HiringArea;
+  title: string;
+  prompt: string;
+  why: string;
+  ideal: string[];
+  red_flags: string[];
+  seconds: number;
+  knockout: HiringKnockout;
+  knockout_label: string;
+  sort: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+export type HiringCandidate = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  city: string;
+  source: string;
+  notes: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type HiringApplication = {
+  id: string;
+  candidate_id: string;
+  position_id: string;
+  stage: HiringStage;
+  profile: HiringProfileKind;
+  current_ctc: number | null;
+  expected_ctc: number | null;
+  notice_days: number | null;
+  assigned_to: string | null;
+  next_action_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type HiringL1 = {
+  id: string;
+  application_id: string;
+  interviewer_id: string | null;
+  scores: Record<string, number>;
+  notes: Record<string, string>;
+  knockouts: string[];
+  summary: string;
+  will_pct: number | null;
+  values_pct: number | null;
+  results_pct: number | null;
+  skills_pct: number | null;
+  weighted: number | null;
+  band: HiringBand | null;
+  gate_reasons: string[];
+  suggested: HiringDecision | null;
+  decision: HiringDecision | null;
+  status: 'draft' | 'done';
+  started_at: string;
+  finished_at: string | null;
+  updated_at: string;
+};
+export type HiringEvent = { id: string; application_id: string; kind: string; detail: string; by_id: string | null; at: string };
+export type HiringScore = {
+  will: number | null;
+  values: number | null;
+  results: number | null;
+  skills: number | null;
+  weighted: number | null;
+  band: HiringBand | null;
+  gates: string[];
+  suggested: HiringDecision | null;
+  asked: number;
+  answered: number;
+};
+type HiringPositionEdit = Partial<Omit<HiringPosition, 'id' | 'created_at' | 'updated_at'>>;
+type HiringQuestionEdit = Partial<Omit<HiringQuestion, 'id' | 'created_at' | 'updated_at'>>;
+
 export type Database = {
   public: {
     Tables: {
@@ -885,6 +1009,13 @@ export type Database = {
       academy_certificates: Table<AcademyCertificate, never>;
       academy_faq: Table<AcademyFaq, Pick<AcademyFaq, 'path_id' | 'question' | 'answer' | 'created_by'> & Partial<Pick<AcademyFaq, 'lesson_id' | 'at_seconds'>>, Partial<Pick<AcademyFaq, 'question' | 'answer' | 'lesson_id' | 'at_seconds'>>>;
       academy_doubts: Table<AcademyDoubt, never>;
+      hiring_members: Table<HiringMember, Pick<HiringMember, 'user_id'> & Partial<Pick<HiringMember, 'can_l1' | 'can_l2'>>>;
+      hiring_positions: Table<HiringPosition, Pick<HiringPosition, 'slug' | 'title'> & HiringPositionEdit, HiringPositionEdit>;
+      hiring_questions: Table<HiringQuestion, Pick<HiringQuestion, 'code' | 'area' | 'title' | 'prompt'> & HiringQuestionEdit, HiringQuestionEdit>;
+      hiring_candidates: Table<HiringCandidate, never, Partial<Pick<HiringCandidate, 'name' | 'email' | 'city' | 'source' | 'notes'>>>;
+      hiring_applications: Table<HiringApplication, never, never>;
+      hiring_l1: Table<HiringL1, never, never>;
+      hiring_events: Table<HiringEvent, never, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -940,6 +1071,39 @@ export type Database = {
       academy_reply_doubt: { Args: { p_doubt: string; p_answer: string; p_to_faq?: boolean; p_faq_question?: string | null }; Returns: string | null };
       academy_most_asked: { Args: { p_path?: string | null }; Returns: AcademyMostAsked[] };
       academy_person_time: { Args: Record<string, never>; Returns: AcademyPersonTime[] };
+      hiring_am_member: { Args: Record<string, never>; Returns: boolean };
+      hiring_score: { Args: { p_position: string; p_profile: HiringProfileKind; p_scores: Record<string, number>; p_knockouts: string[] }; Returns: HiringScore | null };
+      hiring_add_candidate: {
+        Args: {
+          p_name: string;
+          p_phone: string;
+          p_position: string;
+          p_email?: string | null;
+          p_city?: string | null;
+          p_source?: string | null;
+          p_profile?: HiringProfileKind;
+          p_current_ctc?: number | null;
+          p_expected_ctc?: number | null;
+          p_notice_days?: number | null;
+          p_notes?: string | null;
+        };
+        Returns: string;
+      };
+      hiring_set_stage: { Args: { p_app: string; p_stage: HiringStage; p_note?: string | null }; Returns: undefined };
+      hiring_add_note: { Args: { p_app: string; p_note: string; p_kind?: 'note' | 'message' }; Returns: undefined };
+      hiring_save_l1: {
+        Args: {
+          p_app: string;
+          p_scores: Record<string, number>;
+          p_notes?: Record<string, string>;
+          p_knockouts?: string[];
+          p_summary?: string;
+          p_finish?: boolean;
+          p_decision?: HiringDecision | null;
+          p_profile?: HiringProfileKind | null;
+        };
+        Returns: HiringScore;
+      };
     };
     Enums: {
       app_role: AppRole;

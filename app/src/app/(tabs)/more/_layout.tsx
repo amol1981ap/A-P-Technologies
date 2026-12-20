@@ -30,6 +30,17 @@ export default function MoreLayout() {
       <Stack.Screen name="day-reports" options={{ title: 'Day reports' }} />
       <Stack.Screen name="brain" options={{ title: 'Business Brain' }} />
       <Stack.Screen name="brain-profile" options={{ title: 'Brain profile' }} />
+      <Stack.Screen name="hiring/index" options={{ title: 'Hiring' }} />
+      <Stack.Screen name="hiring/add" options={{ title: 'Add candidate' }} />
+      <Stack.Screen name="hiring/candidate" options={{ title: 'Candidate' }} />
+      <Stack.Screen name="hiring/call" options={{ title: 'L1 call', gestureEnabled: false }} />
+      <Stack.Screen name="hiring/positions" options={{ title: 'Positions' }} />
+      <Stack.Screen name="hiring/position" options={{ title: 'Hiring bible' }} />
+      <Stack.Screen name="hiring/position-edit" options={{ title: 'Edit position' }} />
+      <Stack.Screen name="hiring/question-edit" options={{ title: 'Question' }} />
+      <Stack.Screen name="hiring/team" options={{ title: 'Interviewers' }} />
+      <Stack.Screen name="hiring/reference" options={{ title: 'Reference library' }} />
+      <Stack.Screen name="hiring/reference-view" options={{ title: 'Reference' }} />
     </Stack>
   );
 }
