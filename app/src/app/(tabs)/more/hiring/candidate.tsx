@@ -260,7 +260,7 @@ function ValuesCard({ values, app, link, onSend }: { values: HiringValues | null
         </View>
         <Body size={14}>
           {!values
-            ? '25 minutes online, in English, Hindi or Marathi. Send the link before the L1 call.'
+            ? '30 minutes online, in English, Hindi or Marathi. Send the link before the L1 call.'
             : stale
               ? `Started ${dayText(values.started_at)} but not finished. If they had a genuine problem, allow a retake.`
               : 'They are taking the test now.'}
@@ -287,7 +287,7 @@ function ValuesCard({ values, app, link, onSend }: { values: HiringValues | null
   const flags = v.flags.map((f) => {
     const [code, rest] = f.split('.');
     const theme = byCode.get(code)?.theme || code.toUpperCase();
-    return rest?.startsWith('most') ? `${theme}: picked the trap answer as most like them` : `${theme}: picked the right answer as least like them`;
+    return rest?.startsWith('most') ? `${theme}: chose the answer against our values as “most like me”` : `${theme}: chose the answer that matches our values as “least like me”`;
   });
   const minutes = v.seconds != null ? Math.round(v.seconds / 60) : null;
 

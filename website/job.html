@@ -149,7 +149,7 @@
   });
 
   function showDone(d) {
-    document.getElementById('applyBox').hidden = true;
+    document.getElementById('applyBox').hidden = true; jobBox.hidden = true;
     var box = document.getElementById('doneBox');
     box.hidden = false; box.innerHTML = '';
     if (d.already && !d.token) {
@@ -170,7 +170,7 @@
       } });
       box.appendChild(el('div', { class: 'linkbox' }, [input, copy]));
     }
-    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo(0, 0);
   }
 })();
 </script>

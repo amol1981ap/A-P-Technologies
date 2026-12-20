@@ -18,7 +18,7 @@ export function messageText(kind: MessageKind, name: string, position: string, l
   const first = name.trim().split(/\s+/)[0] || name;
   switch (kind) {
     case 'values_invite':
-      return `Namaste ${first}, thank you for your interest in ${position} at A P Technologies, Kolhapur. The next step is a 25-minute online test about how you work, in English, Hindi or Marathi. Please do it on your phone in a quiet place, in one sitting: ${link}`;
+      return `Namaste ${first}, thank you for your interest in ${position} at A P Technologies, Kolhapur. The next step is a 30-minute online test about how you work, in English, Hindi or Marathi. Please do it on your phone in a quiet place, in one sitting: ${link}`;
     case 'l1_invite':
       return `Namaste ${first}, thank you for applying for ${position} at A P Technologies, Kolhapur. We would like to speak with you for about 20 minutes. Please reply with a time that suits you today or tomorrow.`;
     case 'l2_invite':
