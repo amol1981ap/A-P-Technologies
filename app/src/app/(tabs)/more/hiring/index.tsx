@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { HiringGate } from '@/components/hiring-gate';
 import { BigNumber, Body, Button, Card, Chip, ChipPicker, Empty, ErrorText, Header, Label, LinkRow, Loading, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import type { HiringStage } from '@/lib/database.types';
-import { ROAD, SIDE, STAGE_LABEL, sourceLabel, dayText } from '@/lib/hiring/labels';
+import { ROAD, SIDE, STAGE_LABEL, VERDICT_LABEL, sourceLabel, dayText } from '@/lib/hiring/labels';
+import { careersLink } from '@/lib/hiring/links';
 import { usePipeline, usePositions, type PipelineRow } from '@/lib/hiring/queries';
 
 /** The hiring desk: every candidate by stage, newest activity first. */
@@ -50,6 +51,7 @@ function Pipeline() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat label="Open positions" value={open.length} />
         <Stat label="New this week" value={rows.filter((r) => new Date(r.created_at).getTime() >= weekAgo).length} />
+        <Stat label="Tests done" value={rows.filter((r) => r.values?.submitted_at && !r.l1).length} />
         <Stat label="Waiting for L1" value={byStage('new').length + byStage('values').length + byStage('l1').length} />
         <Stat label="In round 2" value={byStage('l2').length} />
         <Stat label="Offers out" value={byStage('offer').length} />
@@ -74,7 +76,8 @@ function Pipeline() {
 
       <Label style={{ marginTop: Spacing.two, marginLeft: Spacing.one }}>Hiring bibles</Label>
       <Card style={{ paddingVertical: Spacing.one }}>
-        <LinkRow first title="Positions" detail="Each role’s bible: questions, ideal answers, red flags, round 2" onPress={() => router.push('/more/hiring/positions')} />
+        <LinkRow first title="Positions" detail="Each role’s bible: questions, ideal answers, red flags, round 2, job links" onPress={() => router.push('/more/hiring/positions')} />
+        <LinkRow title="Careers page" detail="What candidates see on our website" onPress={() => Linking.openURL(careersLink()).catch(() => undefined)} />
         {isOwner ? <LinkRow title="Interviewers" detail="Who can take L1 calls and see candidates" onPress={() => router.push('/more/hiring/team')} /> : null}
         {isOwner ? <LinkRow title="Reference library" detail="The original kit, read-only, for you only" onPress={() => router.push('/more/hiring/reference')} /> : null}
       </Card>
@@ -121,7 +124,15 @@ function StageCard({ stage, rows, titles }: { stage: HiringStage; rows: Pipeline
 
 function RowChip({ row }: { row: PipelineRow }) {
   const l1 = row.l1;
-  if (!l1) return row.stage === 'new' ? <Chip tone="neutral">Call due</Chip> : null;
+  const v = row.values;
+  if (!l1) {
+    if (v?.submitted_at && v.verdict) {
+      const tone = v.terminated || v.verdict === 'decline' || v.integrity === 'suspect' ? 'attention' : v.verdict === 'borderline' || v.integrity === 'review' ? 'neutral' : 'calm';
+      return <Chip tone={tone}>{`Test: ${VERDICT_LABEL[v.verdict]} ${v.pct ?? 0}`}</Chip>;
+    }
+    if (v) return <Chip tone="neutral">Test started</Chip>;
+    return row.stage === 'new' ? <Chip tone="neutral">{row.via === 'careers' ? 'Test pending' : 'Call due'}</Chip> : null;
+  }
   if (l1.status === 'draft') return <Chip tone="neutral">Call in progress</Chip>;
   if (l1.gate_reasons.length) return <Chip tone="attention">Knockout</Chip>;
   return <Chip tone={l1.band === 'C' ? 'attention' : l1.band === 'B' ? 'neutral' : 'calm'}>{`${l1.band ?? '—'} · ${Math.round(l1.weighted ?? 0)}`}</Chip>;

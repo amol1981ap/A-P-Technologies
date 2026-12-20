@@ -918,10 +918,53 @@ export type HiringApplication = {
   notice_days: number | null;
   assigned_to: string | null;
   next_action_at: string | null;
+  /** Secret part of the candidate's values-test link. */
+  test_token: string;
+  /** desk = added in Control Centre; careers = applied on the website. */
+  via: 'desk' | 'careers';
+  experience_years: number | null;
+  current_work: string;
+  apply_note: string;
+  /** Path in the private hiring-cv bucket. */
+  cv_path: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 };
+export type HiringLang = 'en' | 'hi' | 'mr';
+export type HiringValuesVerdict = 'advance' | 'borderline' | 'decline';
+export type HiringIntegrity = 'clean' | 'review' | 'suspect' | 'invalid';
+export type HiringValues = {
+  application_id: string;
+  lang: HiringLang;
+  started_at: string;
+  submitted_at: string | null;
+  answers: Record<string, { most?: string; least?: string }>;
+  written: Record<string, string>;
+  telemetry: Record<string, unknown>;
+  raw: number | null;
+  pct: number | null;
+  flags: string[];
+  verdict: HiringValuesVerdict | null;
+  integrity_score: number | null;
+  integrity: HiringIntegrity | null;
+  integrity_notes: string[];
+  terminated: boolean;
+  terminate_reason: string | null;
+  seconds: number | null;
+};
+export type HiringValuesItem = {
+  code: string;
+  kind: 'block' | 'written';
+  sort: number;
+  stem: Partial<Record<HiringLang, string>>;
+  sub: Partial<Record<HiringLang, string>>;
+  options: { letter: string; text: Partial<Record<HiringLang, string>> }[];
+  theme: string;
+  active: boolean;
+  updated_at: string;
+};
+export type HiringValuesKey = { code: string; target: string; counter: string };
 export type HiringL1 = {
   id: string;
   application_id: string;
@@ -1016,6 +1059,9 @@ export type Database = {
       hiring_applications: Table<HiringApplication, never, never>;
       hiring_l1: Table<HiringL1, never, never>;
       hiring_events: Table<HiringEvent, never, never>;
+      hiring_values: Table<HiringValues, never, never>;
+      hiring_values_items: Table<HiringValuesItem, never, Partial<Pick<HiringValuesItem, 'stem' | 'sub' | 'options' | 'theme' | 'active'>>>;
+      hiring_values_key: Table<HiringValuesKey, never, never>;
     };
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
@@ -1072,6 +1118,7 @@ export type Database = {
       academy_most_asked: { Args: { p_path?: string | null }; Returns: AcademyMostAsked[] };
       academy_person_time: { Args: Record<string, never>; Returns: AcademyPersonTime[] };
       hiring_am_member: { Args: Record<string, never>; Returns: boolean };
+      hiring_values_reset: { Args: { p_application: string }; Returns: undefined };
       hiring_score: { Args: { p_position: string; p_profile: HiringProfileKind; p_scores: Record<string, number>; p_knockouts: string[] }; Returns: HiringScore | null };
       hiring_add_candidate: {
         Args: {

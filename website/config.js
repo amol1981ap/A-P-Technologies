@@ -5,6 +5,8 @@ window.SITE_CONFIG = {
   enquiryKey: "sb_publishable_au5yG9jEJurhvv6GZoYmuw_FvV0gElu",
   // Checks an Academy certificate code (used by verify.html).
   verifyUrl: "https://bdghrsdaueqvnvsgtxmy.supabase.co/functions/v1/certificate",
+  // Careers page, apply form and values test (careers.html, job.html, test.html).
+  hiringUrl: "https://bdghrsdaueqvnvsgtxmy.supabase.co/functions/v1/hiring-public",
   // WhatsApp number with country code, digits only (e.g. "919876543210").
   whatsappNumber: "918180821364",
   // Diameters offered, in mm, and standard bar length in metres.

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Careers | A P Technologies</title>
+<meta name="description" content="Jobs at A P Technologies, GFRP rebar manufacturer in Kolhapur.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="careers.css">
+</head>
+<body>
+<main class="cr">
+  <div class="cr-top">
+    <a class="brand" href="./"><img class="brand-logo" src="img/logo.png" alt="" width="28" height="28"><span>A P Technologies</span></a>
+    <div id="langs"></div>
+  </div>
+  <div class="eyebrow" data-t="careers">Careers</div>
+  <h1 data-t="openings">Work with us</h1>
+  <p class="lead" data-t="openingsLead"></p>
+  <div id="list" aria-live="polite"><p class="muted" style="margin-top:24px" data-t="loading">Loading…</p></div>
+</main>
+<script src="config.js"></script>
+<script src="careers.js"></script>
+<script>
+(function () {
+  var C = window.CAREERS, el = C.el;
+  C.langSwitch(document.getElementById('langs'));
+  var list = document.getElementById('list');
+  var src = new URLSearchParams(location.search).get('src') || '';
+  var jobs = null;
+
+  function render() {
+    list.innerHTML = '';
+    if (!jobs) return;
+    if (!jobs.length) {
+      list.appendChild(el('div', { class: 'empty' }, [
+        el('p', { text: C.t('noOpenings') }),
+        el('p', { style: 'margin-top:14px' }, [el('a', { class: 'btn btn-primary', href: C.waLink('Hello, I would like to work at A P Technologies.'), text: C.t('whatsapp') })])
+      ]));
+      return;
+    }
+    var grid = el('div', { class: 'jobs' });
+    jobs.forEach(function (j) {
+      var chips = el('div', { class: 'chips' });
+      [j.department, j.location, j.work_mode, j.experience].forEach(function (c) { if (c) chips.appendChild(el('span', { class: 'chip', text: c })); });
+      var href = 'job.html?p=' + encodeURIComponent(j.slug) + (src ? '&src=' + encodeURIComponent(src) : '');
+      grid.appendChild(el('a', { class: 'job', href: href }, [
+        el('h3', { text: j.title }), chips, el('p', { class: 'muted', text: j.one_liner || '' }), el('span', { class: 'go', text: C.t('view') })
+      ]));
+    });
+    list.appendChild(grid);
+  }
+
+  C.api('positions').then(function (d) { jobs = d.positions || []; render(); })
+    .catch(function () { list.innerHTML = ''; list.appendChild(el('p', { class: 'err', style: 'margin-top:24px', text: C.t('loadFail') })); });
+  document.addEventListener('langchange', render);
+})();
+</script>
+</body>
+</html>

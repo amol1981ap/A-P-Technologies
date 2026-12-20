@@ -3,9 +3,10 @@ import { Linking } from 'react-native';
 
 import type { HiringStage } from '../database.types';
 
-export type MessageKind = 'l1_invite' | 'l2_invite' | 'hold' | 'reject' | 'pool';
+export type MessageKind = 'values_invite' | 'l1_invite' | 'l2_invite' | 'hold' | 'reject' | 'pool';
 
 export const MESSAGE_LABEL: Record<MessageKind, string> = {
+  values_invite: 'Values test link',
   l1_invite: 'Invite to the first call',
   l2_invite: 'Invite to round 2',
   hold: 'On hold',
@@ -13,9 +14,11 @@ export const MESSAGE_LABEL: Record<MessageKind, string> = {
   pool: 'Keep in touch',
 };
 
-export function messageText(kind: MessageKind, name: string, position: string): string {
+export function messageText(kind: MessageKind, name: string, position: string, link = ''): string {
   const first = name.trim().split(/\s+/)[0] || name;
   switch (kind) {
+    case 'values_invite':
+      return `Namaste ${first}, thank you for your interest in ${position} at A P Technologies, Kolhapur. The next step is a 25-minute online test about how you work, in English, Hindi or Marathi. Please do it on your phone in a quiet place, in one sitting: ${link}`;
     case 'l1_invite':
       return `Namaste ${first}, thank you for applying for ${position} at A P Technologies, Kolhapur. We would like to speak with you for about 20 minutes. Please reply with a time that suits you today or tomorrow.`;
     case 'l2_invite':
@@ -29,10 +32,11 @@ export function messageText(kind: MessageKind, name: string, position: string): 
   }
 }
 
-/** Which message fits where the application is now. */
-export function messagesFor(stage: HiringStage): MessageKind[] {
+/** Which message fits where the application is now. `testDone` = the values test is finished. */
+export function messagesFor(stage: HiringStage, testDone = true): MessageKind[] {
   switch (stage) {
     case 'new':
+      return testDone ? ['l1_invite', 'reject'] : ['values_invite', 'l1_invite', 'reject'];
     case 'values':
     case 'l1':
       return ['l1_invite', 'reject'];

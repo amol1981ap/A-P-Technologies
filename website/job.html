@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job | A P Technologies</title>
+<meta name="description" content="Apply for a job at A P Technologies, Kolhapur.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="careers.css">
+</head>
+<body>
+<main class="cr">
+  <div class="cr-top">
+    <a class="brand" href="careers.html"><img class="brand-logo" src="img/logo.png" alt="" width="28" height="28"><span>A P Technologies</span></a>
+    <div id="langs"></div>
+  </div>
+  <div id="job" aria-live="polite"><p class="muted" data-t="loading">Loading…</p></div>
+
+  <section id="applyBox" hidden>
+    <h2 data-t="applyTitle">Apply</h2>
+    <p class="muted" style="margin-bottom:16px" data-t="applyLead"></p>
+    <form class="card form" id="f" novalidate autocomplete="on">
+      <div class="field"><label for="name" data-t="name"></label><input id="name" name="name" autocomplete="name" maxlength="120" required></div>
+      <div class="row2">
+        <div class="field"><label for="phone" data-t="phone"></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" required><div class="hint" data-t="phoneHint"></div></div>
+        <div class="field"><label for="city" data-t="city"></label><input id="city" name="city" autocomplete="address-level2" maxlength="80" required></div>
+      </div>
+      <div class="field"><label for="email" data-t="email"></label><input id="email" name="email" type="email" autocomplete="email" maxlength="160"></div>
+      <div class="field">
+        <span class="label" data-t="experience"></span>
+        <div class="seg" role="group">
+          <button type="button" data-profile="experienced" aria-pressed="true" data-t="experienced"></button>
+          <button type="button" data-profile="fresher" aria-pressed="false" data-t="fresher"></button>
+        </div>
+      </div>
+      <div id="expFields" class="form">
+        <div class="row2">
+          <div class="field"><label for="years" data-t="years"></label><input id="years" type="number" inputmode="numeric" min="0" max="50"></div>
+          <div class="field"><label for="notice" data-t="notice"></label><input id="notice" type="number" inputmode="numeric" min="0" max="365"></div>
+        </div>
+        <div class="field"><label for="current" data-t="current"></label><input id="current" maxlength="200"><div class="hint" data-t="currentHint"></div></div>
+        <div class="field"><label for="cpay" data-t="currentPay"></label><input id="cpay" type="number" inputmode="numeric" min="0"></div>
+      </div>
+      <div class="field"><label for="epay" data-t="expectedPay"></label><input id="epay" type="number" inputmode="numeric" min="0"></div>
+      <div class="field"><label for="note" data-t="note"></label><textarea id="note" maxlength="1500"></textarea></div>
+      <div class="field"><label for="cv" data-t="cv"></label><input id="cv" type="file" accept=".pdf,.doc,.docx,image/jpeg,image/png"><div class="hint" data-t="cvHint"></div></div>
+      <div class="hp" aria-hidden="true"><label>Website <input id="website_url" tabindex="-1" autocomplete="off"></label></div>
+      <label class="check"><input type="checkbox" id="consent"><span data-t="consent"></span></label>
+      <div class="err" id="err" role="alert"></div>
+      <button class="btn btn-primary btn-block" type="submit" id="send" data-t="submit"></button>
+    </form>
+  </section>
+
+  <section id="doneBox" hidden class="card done" aria-live="polite"></section>
+</main>
+<script src="config.js"></script>
+<script src="careers.js"></script>
+<script>
+(function () {
+  var C = window.CAREERS, el = C.el;
+  C.langSwitch(document.getElementById('langs'));
+  var params = new URLSearchParams(location.search);
+  var slug = params.get('p') || '';
+  var src = params.get('src') || '';
+  var jobBox = document.getElementById('job');
+  var job = null, profile = 'experienced';
+
+  function list(items) {
+    var ul = el('ul', { class: 'ticks' });
+    (items || []).forEach(function (x) { if (x) ul.appendChild(el('li', { text: String(x) })); });
+    return ul;
+  }
+
+  function renderJob() {
+    jobBox.innerHTML = '';
+    if (!job) return;
+    document.title = job.title + ' | A P Technologies';
+    var chips = el('div', { class: 'chips' });
+    [job.department, job.location, job.work_mode, job.timings, job.experience].forEach(function (c) { if (c) chips.appendChild(el('span', { class: 'chip', text: c })); });
+    jobBox.appendChild(el('a', { href: 'careers.html' + (src ? '?src=' + encodeURIComponent(src) : ''), class: 'small', text: '← ' + C.t('careers') }));
+    jobBox.appendChild(el('h1', { text: job.title }));
+    jobBox.appendChild(chips);
+    if (job.one_liner) jobBox.appendChild(el('p', { class: 'lead', text: job.one_liner }));
+    if (job.about) jobBox.appendChild(el('p', { style: 'margin-top:16px', text: job.about }));
+    if (job.jd && job.jd.length) { jobBox.appendChild(el('h2', { text: C.t('whatYouDo') })); jobBox.appendChild(list(job.jd)); }
+    if (job.requirements && job.requirements.length) { jobBox.appendChild(el('h2', { text: C.t('whatYouNeed') })); jobBox.appendChild(list(job.requirements)); }
+    if (job.incentive) { jobBox.appendChild(el('h2', { text: C.t('incentive') })); jobBox.appendChild(el('p', { text: job.incentive })); }
+  }
+
+  if (!slug) { jobBox.innerHTML = ''; jobBox.appendChild(el('p', { class: 'err', text: C.t('closed') })); }
+  else C.api('position', { slug: slug }).then(function (d) {
+    job = d.position; renderJob(); document.getElementById('applyBox').hidden = false;
+  }).catch(function (e) {
+    jobBox.innerHTML = '';
+    jobBox.appendChild(el('p', { class: 'err', text: e.status === 404 ? C.t('closed') : C.t('loadFail') }));
+    jobBox.appendChild(el('p', { style: 'margin-top:12px' }, [el('a', { href: 'careers.html', text: '← ' + C.t('careers') })]));
+  });
+  document.addEventListener('langchange', renderJob);
+
+  // Experienced / fresher
+  document.querySelectorAll('[data-profile]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      profile = b.dataset.profile;
+      document.querySelectorAll('[data-profile]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      document.getElementById('expFields').hidden = profile === 'fresher';
+    });
+  });
+
+  var CV_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png'];
+  var errBox = document.getElementById('err');
+  var val = function (id) { return document.getElementById(id).value.trim(); };
+
+  document.getElementById('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    errBox.textContent = '';
+    var phone = val('phone').replace(/\D/g, '').replace(/^(91|0)(?=[6-9]\d{9}$)/, '');
+    var file = document.getElementById('cv').files[0] || null;
+    if (val('name').length < 2) { errBox.textContent = C.t('errName'); return; }
+    if (!/^[6-9]\d{9}$/.test(phone)) { errBox.textContent = C.t('errPhone'); return; }
+    if (!val('city')) { errBox.textContent = C.t('errCity'); return; }
+    if (file && (CV_TYPES.indexOf(file.type) < 0 || file.size > 5 * 1024 * 1024)) { errBox.textContent = C.t('errCv'); return; }
+    if (!document.getElementById('consent').checked) { errBox.textContent = C.t('errConsent'); return; }
+
+    var btn = document.getElementById('send');
+    btn.disabled = true; btn.textContent = C.t('sending');
+    var exp = profile === 'experienced';
+    C.api('apply', {
+      slug: slug, src: src, name: val('name'), phone: phone, email: val('email'), city: val('city'), profile: profile,
+      experience_years: exp ? val('years') : '', notice_days: exp ? val('notice') : '', current_work: exp ? val('current') : '',
+      current_ctc: exp ? val('cpay') : '', expected_ctc: val('epay'), note: val('note'), website_url: val('website_url'),
+      cv: file ? { type: file.type, size: file.size } : null
+    }).then(function (d) {
+      if (d.cv_upload && d.cv_upload.url && file) {
+        btn.textContent = C.t('cvSending');
+        return fetch(d.cv_upload.url, { method: 'PUT', headers: { 'Content-Type': file.type, 'x-upsert': 'false' }, body: file })
+          .then(function (r) { if (!r.ok) throw new Error('cv'); return C.api('cv_done', { token: d.token }); })
+          .then(function () { return d; }, function () { d.cvFailed = true; return d; });
+      }
+      return d;
+    }).then(showDone).catch(function (e) {
+      errBox.textContent = (e && e.message) || C.t('loadFail');
+      btn.disabled = false; btn.textContent = C.t('submit');
+    });
+  });
+
+  function showDone(d) {
+    document.getElementById('applyBox').hidden = true;
+    var box = document.getElementById('doneBox');
+    box.hidden = false; box.innerHTML = '';
+    if (d.already && !d.token) {
+      box.appendChild(el('h2', { style: 'margin-top:0', text: C.t('already') }));
+      box.appendChild(el('p', { text: C.t('alreadyDone') }));
+    } else {
+      var link = new URL('test.html?t=' + d.token + '&lang=' + C.lang(), location.href).href;
+      box.appendChild(el('div', { class: 'big', text: '✓' }));
+      box.appendChild(el('h2', { style: 'margin-top:12px', text: d.already ? C.t('already') : C.t('sent') }));
+      if (d.cvFailed) box.appendChild(el('p', { class: 'err', text: C.t('cvFailed') }));
+      box.appendChild(el('p', { style: 'margin:8px 0 18px', text: C.t('step2') }));
+      box.appendChild(el('a', { class: 'btn btn-primary btn-block', href: link, text: C.t('startNow') }));
+      box.appendChild(el('p', { class: 'muted small', style: 'margin-top:18px', text: C.t('later') }));
+      var input = el('input', { value: link, readonly: 'readonly', 'aria-label': 'Test link' });
+      var copy = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: C.t('copy'), onclick: function () {
+        try { navigator.clipboard.writeText(link).then(function () { copy.textContent = C.t('copied'); }); }
+        catch (e) { input.select(); }
+      } });
+      box.appendChild(el('div', { class: 'linkbox' }, [input, copy]));
+    }
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+})();
+</script>
+</body>
+</html>

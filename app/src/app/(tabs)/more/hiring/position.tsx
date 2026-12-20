@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { HiringGate } from '@/components/hiring-gate';
 import { Body, Button, Card, Chip, ChipPicker, ErrorText, Header, Label, LinkRow, Loading, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import type { HiringPosition, HiringQuestion } from '@/lib/database.types';
+import { SHARE_CHANNELS, copyOrShare, jobLink } from '@/lib/hiring/links';
 import { usePosition, useQuestions } from '@/lib/hiring/queries';
 import { AREA_LABEL, WEIGHTS, rupees } from '@/lib/hiring/scoring';
 
@@ -56,6 +57,8 @@ function Bible() {
         {p.status === 'open' ? <View style={{ flex: 1 }}><Button size="small" label="+ Add candidate" onPress={() => router.push({ pathname: '/more/hiring/add', params: { position: p.id } })} /></View> : null}
       </View>
 
+      {p.status === 'open' ? <ShareJob p={p} /> : null}
+
       <ChipPicker options={SECTIONS.map((s) => ({ value: s.value, label: s.label }))} value={section} onChange={setSection} />
 
       <Card style={{ gap: 12 }}>
@@ -66,6 +69,32 @@ function Bible() {
         <SectionBody section={section} p={p} questions={questions.data ?? []} isOwner={isOwner} />
       </Card>
     </Screen>
+  );
+}
+
+type Channel = (typeof SHARE_CHANNELS)[number]['src'];
+
+/** One link per place the job is posted, so every application shows where it came from. */
+function ShareJob({ p }: { p: HiringPosition }) {
+  const [src, setSrc] = useState<Channel>('whatsapp');
+  const [done, setDone] = useState<string | null>(null);
+  const link = jobLink(p.slug, src);
+  const post = `We are hiring: ${p.title} at A P Technologies, Kolhapur (GFRP rebar manufacturer). ${p.one_liner} Apply here: ${link}`;
+  return (
+    <Card style={{ gap: 10 }}>
+      <Label>Job link for posting</Label>
+      <Body muted size={13}>Pick where you will post it. Applications from this link are tagged with that source, and each applicant gets the values test straight away.</Body>
+      <ChipPicker options={SHARE_CHANNELS.map((c) => ({ value: c.src, label: c.label }))} value={src} onChange={(v) => { setSrc(v); setDone(null); }} />
+      <Body size={13}>{link}</Body>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button size="small" variant="secondary" label={done ?? 'Copy link'} onPress={() => copyOrShare(link).then((r) => setDone(r === 'copied' ? 'Copied ✓' : r === 'shared' ? 'Shared ✓' : 'Could not copy'))} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button size="small" label="Post on WhatsApp" onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(post)}`).catch(() => undefined)} />
+        </View>
+      </View>
+    </Card>
   );
 }
 

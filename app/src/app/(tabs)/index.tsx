@@ -12,6 +12,7 @@ import { useDespatches, useFinishedStock, useOrders, useProductionEntries, useRa
 import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
 import { TrainingToday, useTrainingNeeds } from '@/components/academy/training-today';
 import { AskBrainButton } from '@/components/brain';
+import { useHiringNeeds } from '@/lib/hiring/needs';
 import { useCalling } from '@/components/calling';
 import { MyTasks } from '@/components/my-tasks';
 import { MAIN_STAGES, SALES, STAGE_LABEL, formatDay, monthStart, salesDay, weekStart } from '@/constants/sales';
@@ -308,7 +309,8 @@ function SalesToday({ firstName }: { firstName: string }) {
   const loading = leads.isLoading || quotes.isLoading;
   const isSales = !isOwner;
   const trainingNeeds = useTrainingNeeds(isOwner);
-  const ownerNeeds = useMemo(() => [...view.needs, ...trainingNeeds].sort((a, b) => a.rank - b.rank), [view.needs, trainingNeeds]);
+  const hiringNeeds = useHiringNeeds(isOwner);
+  const ownerNeeds = useMemo(() => [...view.needs, ...trainingNeeds, ...hiringNeeds].sort((a, b) => a.rank - b.rank), [view.needs, trainingNeeds, hiringNeeds]);
 
   return (
     <Screen>

@@ -13,6 +13,8 @@ import type {
   HiringProfileKind,
   HiringQuestion,
   HiringStage,
+  HiringValues,
+  HiringValuesItem,
 } from '../database.types';
 import { supabase } from '../supabase';
 
@@ -75,19 +77,33 @@ export function useQuestion(id: string | undefined) {
   });
 }
 
-export type PipelineRow = HiringApplication & { candidate: HiringCandidate; l1: HiringL1 | null };
+/** The values-test fields the pipeline cards need (no answers or written text). */
+export type ValuesBrief = Pick<HiringValues, 'application_id' | 'started_at' | 'submitted_at' | 'pct' | 'verdict' | 'integrity' | 'terminated'>;
+export type PipelineRow = HiringApplication & { candidate: HiringCandidate; l1: HiringL1 | null; values: ValuesBrief | null };
 
-export function usePipeline() {
+export function usePipeline(enabled = true) {
   return useQuery({
     queryKey: ['hiring', 'pipeline'],
+    enabled,
     queryFn: async () => {
       const apps = unwrap(await supabase.from('hiring_applications').select('*').order('updated_at', { ascending: false })) as HiringApplication[];
       if (!apps.length) return [] as PipelineRow[];
       const cands = unwrap(await supabase.from('hiring_candidates').select('*').in('id', [...new Set(apps.map((a) => a.candidate_id))])) as HiringCandidate[];
-      const l1 = unwrap(await supabase.from('hiring_l1').select('*').in('application_id', apps.map((a) => a.id))) as HiringL1[];
+      const ids = apps.map((a) => a.id);
+      const [l1, vals] = await Promise.all([
+        supabase.from('hiring_l1').select('*').in('application_id', ids).then(unwrap) as Promise<HiringL1[]>,
+        supabase
+          .from('hiring_values')
+          .select('application_id, started_at, submitted_at, pct, verdict, integrity, terminated')
+          .in('application_id', ids)
+          .then(unwrap) as Promise<ValuesBrief[]>,
+      ]);
       const cMap = new Map(cands.map((c) => [c.id, c]));
       const lMap = new Map(l1.map((l) => [l.application_id, l]));
-      return apps.filter((a) => cMap.has(a.candidate_id)).map((a) => ({ ...a, candidate: cMap.get(a.candidate_id)!, l1: lMap.get(a.id) ?? null }));
+      const vMap = new Map(vals.map((v) => [v.application_id, v]));
+      return apps
+        .filter((a) => cMap.has(a.candidate_id))
+        .map((a) => ({ ...a, candidate: cMap.get(a.candidate_id)!, l1: lMap.get(a.id) ?? null, values: vMap.get(a.id) ?? null }));
     },
   });
 }
@@ -98,15 +114,33 @@ export function useApplication(id: string | undefined) {
     enabled: !!id,
     queryFn: async () => {
       const app = unwrap(await supabase.from('hiring_applications').select('*').eq('id', id!).single()) as HiringApplication;
-      const [candidate, l1, events, others] = await Promise.all([
+      const [candidate, l1, events, others, values] = await Promise.all([
         supabase.from('hiring_candidates').select('*').eq('id', app.candidate_id).single().then(unwrap) as Promise<HiringCandidate>,
         supabase.from('hiring_l1').select('*').eq('application_id', app.id).maybeSingle().then((r) => (r.error ? Promise.reject(new Error(r.error.message)) : (r.data as HiringL1 | null))),
         supabase.from('hiring_events').select('*').eq('application_id', app.id).order('at', { ascending: false }).then(unwrap) as Promise<HiringEvent[]>,
         supabase.from('hiring_applications').select('*').eq('candidate_id', app.candidate_id).neq('id', app.id).then(unwrap) as Promise<HiringApplication[]>,
+        supabase.from('hiring_values').select('*').eq('application_id', app.id).maybeSingle().then((r) => (r.error ? Promise.reject(new Error(r.error.message)) : (r.data as HiringValues | null))),
       ]);
-      return { app, candidate, l1, events, others };
+      return { app, candidate, l1, events, others, values };
     },
   });
+}
+
+/** The values-test questions (same for every position), to read a result against. */
+export function useValuesItems(enabled = true) {
+  return useQuery({
+    queryKey: ['hiring', 'values-items'],
+    enabled,
+    staleTime: 10 * 60_000,
+    queryFn: async () => (unwrap(await supabase.from('hiring_values_items').select('*')) as HiringValuesItem[]).sort((a, b) => a.sort - b.sort),
+  });
+}
+
+/** A short-lived link to open a candidate's CV from the private bucket. */
+export async function cvLink(path: string) {
+  const r = await supabase.storage.from('hiring-cv').createSignedUrl(path, 300);
+  if (r.error || !r.data) throw new Error(r.error?.message ?? 'Could not open the CV.');
+  return r.data.signedUrl;
 }
 
 export function useHiringMembers(enabled = true) {
@@ -215,6 +249,18 @@ export function useSaveL1() {
       if (v.finish) qc.invalidateQueries({ queryKey: ['hiring'] });
       else qc.invalidateQueries({ queryKey: ['hiring', 'pipeline'] });
     },
+  });
+}
+
+/** Lets the candidate take the values test again (their phone died, a call came in, ...). */
+export function useValuesReset() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (app: string) => {
+      const r = await supabase.rpc('hiring_values_reset', { p_application: app });
+      if (r.error) throw new Error(r.error.message);
+    },
+    onSuccess: done,
   });
 }
 

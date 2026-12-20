@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Values test | A P Technologies</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="careers.css">
+</head>
+<body>
+<main id="app" class="test" aria-live="polite"><p class="center muted" data-t="loading">Loading…</p></main>
+<script src="config.js"></script>
+<script src="careers.js"></script>
+<script>
+(function () {
+  var C = window.CAREERS, el = C.el, t = C.t;
+  var app = document.getElementById('app');
+  var token = new URLSearchParams(location.search).get('t') || '';
+
+  var info = null;          // { name, position, state }
+  var items = [], secs = { block: 90, written: 240 };
+  var step = 0, answers = {}, written = { w1: '', w2: '', w3: '' };
+  var stage = 'intro';      // intro | test | saving | done | ended | blocked
+  var deadline = 0, stepStart = 0, tick = null;
+  var armed = false, submitted = false, lastLeave = 0;
+  var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  var tel = { leaves: 0, pasteAttempts: 0, copyAttempts: 0, fastAnswers: 0, touch: touch,
+              w: { w1: blankW(), w2: blankW(), w3: blankW() } };
+  function blankW() { return { chars: 0, ms: 0, keys: 0, backspaces: 0, maxChunk: 0 }; }
+
+  function waHelp() {
+    return el('a', { class: 'btn btn-primary', href: C.waLink('Hello, I applied for a job at A P Technologies. My values test link: ' + location.href), text: t('whatsapp') });
+  }
+
+  function message(title, text, withWa) {
+    app.innerHTML = '';
+    app.appendChild(el('div', { class: 'cr', style: 'padding:40px 0' }, [
+      el('div', { class: 'eyebrow', text: 'A P Technologies' }),
+      el('h1', { text: title }),
+      el('p', { class: 'lead', text: text }),
+      withWa ? el('p', { style: 'margin-top:20px' }, [waHelp()]) : null
+    ]));
+  }
+
+  // ── Intro ─────────────────────────────────────────────────────────────────
+  function renderIntro() {
+    if (info.state === 'done') return message(t('thanks'), t('doneBefore'));
+    if (info.state !== 'ready') return message(t('testTitle'), t('interrupted'), true);
+    app.innerHTML = '';
+    var langs = el('div'); C.langSwitch(langs);
+    var ok = el('input', { type: 'checkbox', id: 'ok' });
+    var begin = el('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: 'disabled', text: t('begin'), onclick: start });
+    ok.addEventListener('change', function () { begin.disabled = !ok.checked; });
+    var rules = el('ol', { class: 'rules' });
+    ['rule1', 'rule2', 'rule3', 'rule4', 'rule5', 'rule6'].forEach(function (k, i) {
+      rules.appendChild(el('li', {}, [el('b', { text: String(i + 1) }), el('span', { text: t(k) })]));
+    });
+    app.appendChild(el('div', { class: 'cr', style: 'padding:24px 0' }, [
+      el('div', { class: 'cr-top' }, [el('span', { class: 'brand' }, [el('img', { class: 'brand-logo', src: 'img/logo.png', alt: '', width: '28', height: '28' }), el('span', { text: 'A P Technologies' })])]),
+      el('div', { class: 'eyebrow', text: t('testTitle') }),
+      el('h1', { text: t('hello') + (info.name ? ', ' + info.name : '') }),
+      el('p', { class: 'lead', text: t('forRole') + ' ' + info.position }),
+      el('h2', { text: t('chooseLang') }), langs,
+      el('h2', { text: t('rulesTitle') }), rules,
+      el('label', { class: 'check', for: 'ok' }, [ok, el('span', { text: t('understand') })]),
+      el('div', { style: 'margin-top:16px' }, [begin])
+    ]));
+  }
+  document.addEventListener('langchange', function () { if (stage === 'intro' && info) renderIntro(); });
+
+  function start() {
+    stage = 'saving';
+    app.innerHTML = '';
+    app.appendChild(el('p', { class: 'center muted', text: t('loading') }));
+    C.api('test_start', { token: token, lang: C.lang() }).then(function (d) {
+      if (d.state === 'done') { stage = 'done'; return message(t('thanks'), t('doneBefore')); }
+      if (d.state !== 'started') { stage = 'blocked'; return message(t('testTitle'), t('interrupted'), true); }
+      items = d.items || []; secs = d.secs || secs;
+      stage = 'test';
+      try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); } catch (e) { /* not supported */ }
+      setTimeout(function () { armed = true; }, 800);
+      showStep();
+    }).catch(function () { stage = 'blocked'; message(t('testTitle'), t('loadFail'), true); });
+  }
+
+  // ── Steps ─────────────────────────────────────────────────────────────────
+  function showStep() {
+    var it = items[step];
+    stepStart = Date.now();
+    deadline = stepStart + (it.kind === 'block' ? secs.block : secs.written) * 1000;
+    app.innerHTML = '';
+    var timer = el('span', { class: 'timer', id: 'timer' });
+    var bar = el('div', { class: 'bar' }, [el('span', { class: 'count', text: t('qOf', { n: step + 1, t: items.length }) }), timer]);
+    var prog = el('div', { class: 'progress' }, [el('i', { style: 'width:' + Math.round((step / items.length) * 100) + '%' })]);
+    app.appendChild(el('div', {}, [bar, prog]));
+    var nextBtn = el('button', { class: 'btn btn-primary', type: 'button', disabled: 'disabled', text: step === items.length - 1 ? t('finish') : t('next'), onclick: function () { advance(false); } });
+    var note = el('span', { class: 'muted small' });
+
+    if (it.kind === 'block') {
+      var pick = answers[it.code] || (answers[it.code] = {});
+      var box = el('div', { class: 'opts' });
+      var refresh = function () {
+        box.querySelectorAll('.opt').forEach(function (o) {
+          var L = o.dataset.letter;
+          o.classList.toggle('most', pick.most === L); o.classList.toggle('least', pick.least === L);
+          o.querySelector('.m').setAttribute('aria-pressed', String(pick.most === L));
+          o.querySelector('.l').setAttribute('aria-pressed', String(pick.least === L));
+        });
+        nextBtn.disabled = !(pick.most && pick.least);
+      };
+      it.options.forEach(function (o) {
+        var m = el('button', { type: 'button', class: 'm', 'aria-pressed': 'false', text: t('mostLike'), onclick: function () { if (pick.least === o.letter) pick.least = undefined; pick.most = o.letter; refresh(); } });
+        var l = el('button', { type: 'button', class: 'l', 'aria-pressed': 'false', text: t('leastLike'), onclick: function () { if (pick.most === o.letter) pick.most = undefined; pick.least = o.letter; refresh(); } });
+        box.appendChild(el('div', { class: 'opt', 'data-letter': o.letter }, [el('p', { text: o.text }), el('div', { class: 'pick' }, [m, l])]));
+      });
+      app.appendChild(el('div', { class: 'stem', text: it.stem }));
+      app.appendChild(el('div', { class: 'how', text: t('how') }));
+      app.appendChild(box);
+      refresh();
+    } else {
+      var id = it.code, w = tel.w[id];
+      var count = el('div', { class: 'wcount' });
+      var ta = el('textarea', { class: 'wbox', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': it.stem });
+      ta.value = written[id] || '';
+      var last = ta.value.length;
+      var update = function () {
+        count.textContent = t('chars', { n: ta.value.trim().length });
+        var enough = ta.value.trim().length >= 40;
+        nextBtn.disabled = !enough;
+        note.textContent = enough ? '' : t('minChars');
+      };
+      ta.addEventListener('keydown', function (e) {
+        w.keys += 1;
+        if (e.key === 'Backspace' || e.key === 'Delete') w.backspaces += 1;
+      });
+      ta.addEventListener('input', function () {
+        var delta = ta.value.length - last;
+        if (delta > w.maxChunk) w.maxChunk = delta;
+        last = ta.value.length;
+        w.chars = ta.value.length; w.ms = Date.now() - stepStart;
+        written[id] = ta.value;
+        update();
+      });
+      app.appendChild(el('div', { class: 'stem', text: it.stem }));
+      if (it.sub) app.appendChild(el('div', { class: 'wsub', text: it.sub }));
+      app.appendChild(ta); app.appendChild(count);
+      update();
+      setTimeout(function () { ta.focus(); }, 50);
+    }
+    app.appendChild(el('div', { class: 'next' }, [el('div', { class: 'inner' }, [note, nextBtn])]));
+    runTimer();
+    window.scrollTo(0, 0);
+  }
+
+  function runTimer() {
+    clearInterval(tick);
+    var paint = function () {
+      var left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      var tm = document.getElementById('timer');
+      if (tm) { tm.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); tm.classList.toggle('low', left <= 15); }
+      if (left <= 0 && stage === 'test') advance(true);
+    };
+    paint();
+    tick = setInterval(paint, 250);
+  }
+
+  function advance(auto) {
+    if (stage !== 'test') return;
+    clearInterval(tick);
+    var it = items[step];
+    if (it.kind === 'block' && !auto && Date.now() - stepStart < 8000) tel.fastAnswers += 1;
+    if (step + 1 >= items.length) return submit(false, null);
+    step += 1;
+    showStep();
+  }
+
+  // ── Saving ────────────────────────────────────────────────────────────────
+  function submit(terminated, reason) {
+    if (submitted) return;
+    submitted = true; armed = false; clearInterval(tick);
+    stage = terminated ? 'ended' : 'saving';
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ignore */ }
+    if (!terminated) { app.innerHTML = ''; app.appendChild(el('p', { class: 'center muted', text: t('saving') })); }
+    var clean = {};
+    Object.keys(answers).forEach(function (k) { var a = answers[k]; if (a.most || a.least) clean[k] = { most: a.most, least: a.least }; });
+    var body = { token: token, answers: clean, written: written, telemetry: tel, terminated: terminated, terminate_reason: reason };
+    var tries = 0;
+    (function send() {
+      C.api('test_submit', body).then(function () {
+        if (terminated) message(t('endedTitle'), t('endedText'));
+        else { stage = 'done'; message(t('thanks'), t('thanksText')); }
+      }).catch(function () {
+        tries += 1;
+        if (tries < 4) setTimeout(send, 1500 * tries);
+        else message(t('testTitle'), t('saveFail'), true);
+      });
+    })();
+  }
+
+  // ── Staying on the screen ─────────────────────────────────────────────────
+  function left(reason) {
+    if (!armed || stage !== 'test') return;
+    var now = Date.now();
+    if (now - lastLeave < 1500) return;   // one leave fires several events
+    lastLeave = now;
+    tel.leaves += 1;
+    if (tel.leaves >= 2) { submit(true, 'left the test screen twice (' + reason + ')'); return; }
+    showWarning();
+  }
+
+  function showWarning() {
+    var ov = el('div', { class: 'overlay', role: 'alertdialog', 'aria-modal': 'true' }, [
+      el('div', { class: 'card' }, [
+        el('h2', { text: t('warnTitle') }), el('p', { text: t('warnText') }),
+        el('div', { style: 'margin-top:16px' }, [el('button', { class: 'btn btn-primary btn-block', type: 'button', text: t('backToTest'), onclick: function () {
+          ov.remove();
+          try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (e) { /* ignore */ }
+        } })])
+      ])
+    ]);
+    document.body.appendChild(ov);
+  }
+
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') left('tab hidden'); });
+  window.addEventListener('blur', function () { left('window lost focus'); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) left('full screen closed'); });
+  window.addEventListener('beforeunload', function (e) { if (stage === 'test') { e.preventDefault(); e.returnValue = ''; } });
+
+  // A browser alert() would take focus away and count as leaving the screen, so notices stay on the page.
+  function toast(text) {
+    var n = el('div', { class: 'overlay', style: 'background:transparent;align-items:flex-start;pointer-events:none' }, [
+      el('div', { class: 'card', style: 'margin-top:72px;pointer-events:auto' }, [el('strong', { text: text })])
+    ]);
+    document.body.appendChild(n);
+    setTimeout(function () { n.remove(); }, 2500);
+  }
+
+  function block(kind) {
+    return function (e) {
+      if (stage !== 'test') return;
+      e.preventDefault();
+      if (kind === 'paste') { tel.pasteAttempts += 1; toast(t('pasteOff')); }
+      if (kind === 'copy') tel.copyAttempts += 1;
+    };
+  }
+  document.addEventListener('paste', block('paste'));
+  document.addEventListener('copy', block('copy'));
+  document.addEventListener('cut', block('copy'));
+  document.addEventListener('contextmenu', block('menu'));
+  document.addEventListener('dragstart', block('drag'));
+  document.addEventListener('drop', block('paste'));
+  document.addEventListener('keydown', function (e) {
+    if (stage !== 'test') return;
+    var k = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a', 'u', 's', 'p'].indexOf(k) >= 0) {
+      e.preventDefault();
+      if (k === 'v') tel.pasteAttempts += 1;
+      if (k === 'c') tel.copyAttempts += 1;
+    }
+  });
+
+  // ── Load ──────────────────────────────────────────────────────────────────
+  if (!/^[0-9a-f-]{36}$/i.test(token)) { message(t('testTitle'), t('badLink'), true); return; }
+  C.api('test_open', { token: token }).then(function (d) { info = d; renderIntro(); })
+    .catch(function (e) { message(t('testTitle'), e.status === 404 ? t('badLink') : t('loadFail'), e.status === 404); });
+})();
+</script>
+</body>
+</html>
