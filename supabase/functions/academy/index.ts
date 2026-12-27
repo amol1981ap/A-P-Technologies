@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
           ...(offset === 0 ? { chapters: [], text: '' } : {}),
         });
 
-        const heard = await transcribePiece(audio, offset, { language, keyterms: ['GFRP', 'rebar', 'A P Technologies'] });
+        const heard = await transcribePiece(audio, offset, { language, keyterms: ['GFRP', 'rebar', 'A P Technovation'] });
         const segments = [...kept, ...heard.segments.filter((s) => s.s >= offset)];
         const upto = Math.min(duration, offset + piece);
         const done = upto >= duration;

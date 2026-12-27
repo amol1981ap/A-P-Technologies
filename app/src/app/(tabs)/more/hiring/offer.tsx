@@ -57,7 +57,7 @@ function OfferForm({ app, candidate, pos, company, offer }: { app: HiringApplica
   const [f, setF] = useState(() => ({
     designation: offer?.designation ?? pos.title,
     department: offer?.department ?? pos.department,
-    reports_to: offer?.reports_to ?? (profile?.full_name ? `${profile.full_name}, Proprietor` : 'Proprietor'),
+    reports_to: offer?.reports_to ?? (profile?.full_name ? `${profile.full_name}, Director` : 'Director'),
     location: offer?.location ?? pos.location,
     working_days: offer?.working_days ?? 'Monday to Saturday',
     working_hours: offer?.working_hours ?? pos.timings,
@@ -70,7 +70,7 @@ function OfferForm({ app, candidate, pos, company, offer }: { app: HiringApplica
     duties: (offer?.duties ?? pos.jd).join('\n'),
     candidate_address: offer?.candidate_address ?? candidate.city ?? '',
     signatory_name: offer?.signatory_name ?? profile?.full_name ?? '',
-    signatory_title: offer?.signatory_title ?? 'Proprietor',
+    signatory_title: offer?.signatory_title ?? 'Director',
   }));
   const set = (k: keyof typeof f) => (t: string) => setF((x) => ({ ...x, [k]: t }));
   const [reason, setReason] = useState('');
@@ -99,7 +99,7 @@ function OfferForm({ app, candidate, pos, company, offer }: { app: HiringApplica
       duties: f.duties.split('\n').map((d) => d.trim()).filter(Boolean),
       candidate_address: f.candidate_address.trim(),
       signatory_name: f.signatory_name.trim(),
-      signatory_title: f.signatory_title.trim() || 'Proprietor',
+      signatory_title: f.signatory_title.trim() || 'Director',
     };
   };
 

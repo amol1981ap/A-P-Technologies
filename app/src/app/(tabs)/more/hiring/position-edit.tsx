@@ -58,7 +58,7 @@ function Editor({ p }: { p: HiringPosition | null }) {
   const [status, setStatus] = useState<HiringPosition['status']>(p?.status ?? 'draft');
   const [oneLiner, setOneLiner] = useState(p?.one_liner ?? '');
   const [about, setAbout] = useState(p?.about ?? '');
-  const [location, setLocation] = useState(p?.location ?? 'Kolhapur');
+  const [location, setLocation] = useState(p?.location ?? 'Panvel, Navi Mumbai');
   const [workMode, setWorkMode] = useState(p?.work_mode ?? 'On site');
   const [timings, setTimings] = useState(p?.timings ?? '');
   const [experience, setExperience] = useState(p?.experience ?? '');

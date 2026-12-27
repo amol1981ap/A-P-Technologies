@@ -69,7 +69,7 @@ function ProfileForm({ initial, updatedAt }: { initial: string; updatedAt: strin
           targets and rules of thumb. Lines that say “not set yet” are gaps worth filling.
         </Body>
         <TextInput
-          accessibilityLabel="What the Brain knows about A P Technologies"
+          accessibilityLabel="What the Brain knows about A P Technovation"
           value={text}
           onChangeText={(t) => { setText(t); setSaved(false); }}
           multiline

@@ -31,6 +31,10 @@ export type Profile = {
 export type CompanySettings = {
   id: number;
   name: string;
+  brand_name: string | null;
+  cin: string | null;
+  udyam_no: string | null;
+  directors: string | null;
   gstin: string | null;
   address: string | null;
   office_address: string | null;

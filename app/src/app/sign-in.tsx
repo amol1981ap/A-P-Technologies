@@ -35,7 +35,7 @@ export default function SignInScreen() {
       <Screen>
         <View style={styles.brand}>
           <Text style={[styles.title, { color: c.text }]}>Control Centre</Text>
-          <Body muted>A P Technologies · GFRP rebars</Body>
+          <Body muted>A P Technovation · GFRP rebars</Body>
         </View>
 
         <Card style={{ gap: Spacing.three }}>

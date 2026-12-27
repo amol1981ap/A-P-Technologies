@@ -1,7 +1,7 @@
 // THE BRAIN. ask(question) -> an answer built from live Control Centre data through tools.
 //
 // How one question flows:
-//   1. We send Claude the rules and A P Technologies' business profile (both cached), the tools
+//   1. We send Claude the rules and A P Technovation' business profile (both cached), the tools
 //      this person may use, the recent chat, and the question.
 //   2. Claude answers, or asks to call tools ("sales_overview", "unpaid_invoices", ...).
 //   3. READ tools run at once, as the person asking. WRITE tools never run here: they are parked
@@ -17,7 +17,7 @@ import { departmentsFor, toolsFor } from './tools/registry.ts';
 import { forClaude, type Role, runTool, type ToolContext } from './tools/types.ts';
 
 /** Rules that hold for every question. What is specific to the business lives in the profile. */
-const RULES = `You are the Business Brain of A P Technologies, inside the Control Centre app. You know the business from its live data and help the owner and the team decide what to do.
+const RULES = `You are the Business Brain of A P Technovation, inside the Control Centre app. You know the business from its live data and help the owner and the team decide what to do.
 
 How you work:
 - Answer from the tools. Never guess a number, a name or a date. If a tool returns nothing, or the data is not in Control Centre yet, say so plainly and say what would need to be entered.

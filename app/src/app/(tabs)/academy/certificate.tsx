@@ -31,7 +31,7 @@ export default function CertificateScreen() {
   if (q.isLoading) return <Screen nested><Loading /></Screen>;
   if (q.error || !q.data) return <Screen nested><ErrorText>{q.error ? (q.error as Error).message : 'Certificate not found.'}</ErrorText></Screen>;
   const ct = q.data;
-  const companyName = company.data?.name || 'A P Technologies';
+  const companyName = company.data?.name || 'A P Technovation';
 
   const pdf = async () => {
     setBusy(true);

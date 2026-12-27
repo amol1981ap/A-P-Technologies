@@ -49,10 +49,10 @@ export function quoteHtml(args: { company: CompanySettings; party: Party | null;
   <div class="top">
     <div><h1>${esc(c.name)}</h1>
       ${c.office_address ? `<div class="muted"><strong>Office:</strong> ${esc(c.office_address)}</div>` : ''}
-      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${esc(c.works_address)}</div>` : ''}
+      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${nl(c.works_address)}</div>` : ''}
       ${!c.office_address && !c.works_address && c.address ? `<div class="muted">${nl(c.address)}</div>` : ''}
       <div class="muted">${[c.phone && `Phone ${esc(c.phone)}`, c.email && esc(c.email)].filter(Boolean).join(' · ')}</div>
-      ${c.gstin ? `<div class="muted">GSTIN ${esc(c.gstin)}</div>` : ''}</div>
+      ${c.gstin || c.cin || c.udyam_no ? `<div class="muted">${[c.gstin && `GSTIN ${esc(c.gstin)}`, c.cin && `CIN ${esc(c.cin)}`, c.udyam_no && `Udyam ${esc(c.udyam_no)}`].filter(Boolean).join(' · ')}</div>` : ''}</div>
     <div class="right"><div style="font-size:20px;font-weight:700">QUOTATION</div>
       <div>${esc(q.number)}</div><div class="muted">Date ${formatDate(q.created_at)}</div>
       ${q.valid_until ? `<div class="muted">Valid until ${formatDate(q.valid_until)}</div>` : ''}</div>

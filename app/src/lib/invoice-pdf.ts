@@ -38,9 +38,9 @@ export function invoiceHtml(a: { company: CompanySettings; party: Party | null; 
   <div class="top">
     <div><h1>${esc(c.name)}</h1>
       ${c.office_address ? `<div class="muted"><strong>Office:</strong> ${esc(c.office_address)}</div>` : ''}
-      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${esc(c.works_address)}</div>` : ''}
+      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${nl(c.works_address)}</div>` : ''}
       <div class="muted">${[c.phone && `Phone ${esc(c.phone)}`, c.email && esc(c.email)].filter(Boolean).join(' · ')}</div>
-      ${c.gstin ? `<div><strong>GSTIN ${esc(c.gstin)}</strong></div>` : ''}</div>
+      ${c.gstin || c.cin || c.udyam_no ? `<div><strong>${[c.gstin && `GSTIN ${esc(c.gstin)}`, c.cin && `CIN ${esc(c.cin)}`, c.udyam_no && `Udyam ${esc(c.udyam_no)}`].filter(Boolean).join(' · ')}</strong></div>` : ''}</div>
     <div class="right"><div style="font-size:20px;font-weight:700">TAX INVOICE</div>
       <div><strong>${esc(v.number)}</strong></div><div class="muted">Date ${formatDate(v.invoice_date)}</div>
       ${v.due_date ? `<div class="muted">Due ${formatDate(v.due_date)}</div>` : ''}</div>

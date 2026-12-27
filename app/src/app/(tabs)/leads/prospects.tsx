@@ -69,7 +69,8 @@ function openerFor(p: Prospect, company: string) {
 }
 
 function ProspectCard({ p, open, onToggle }: { p: Prospect; open: boolean; onToggle: () => void }) {
-  const company = useCompany().data?.name ?? 'A P Technologies';
+  const co = useCompany().data;
+  const company = co?.brand_name || co?.name || 'A P Technovation';
   const save = useSaveProspect();
   const convert = useConvertProspect();
   const [msg, setMsg] = useState('');

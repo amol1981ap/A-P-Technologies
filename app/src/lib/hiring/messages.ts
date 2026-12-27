@@ -20,19 +20,19 @@ export function messageText(kind: MessageKind, name: string, position: string, l
   const first = name.trim().split(/\s+/)[0] || name;
   switch (kind) {
     case 'values_invite':
-      return `Namaste ${first}, thank you for your interest in ${position} at A P Technologies, Kolhapur. The next step is a 30-minute online test about how you work, in English, Hindi or Marathi. Please do it on your phone in a quiet place, in one sitting: ${link}`;
+      return `Namaste ${first}, thank you for your interest in ${position} at A P Technovation. The next step is a 30-minute online test about how you work, in English, Hindi or Marathi. Please do it on your phone in a quiet place, in one sitting: ${link}`;
     case 'l1_invite':
-      return `Namaste ${first}, thank you for applying for ${position} at A P Technologies, Kolhapur. We would like to speak with you for about 20 minutes. Please reply with a time that suits you today or tomorrow.`;
+      return `Namaste ${first}, thank you for applying for ${position} at A P Technovation. We would like to speak with you for about 20 minutes. Please reply with a time that suits you today or tomorrow.`;
     case 'l2_invite':
-      return `Namaste ${first}, thank you for the call. We would like to meet you for round 2 for ${position} at A P Technologies. Please reply with a day this week that suits you, and we will share the address.`;
+      return `Namaste ${first}, thank you for the call. We would like to meet you for round 2 for ${position} at A P Technovation. Please reply with a day this week that suits you, and we will share the address.`;
     case 'l2_task':
-      return `Namaste ${first}, as discussed, here is your round 2 task for ${position} at A P Technologies. Please send it back on this WhatsApp number within 24 hours of this message. If anything is unclear, ask us before you start.`;
+      return `Namaste ${first}, as discussed, here is your round 2 task for ${position} at A P Technovation. Please send it back on this WhatsApp number within 24 hours of this message. If anything is unclear, ask us before you start.`;
     case 'offer_sent':
-      return `Namaste ${first}, congratulations! We are happy to offer you the position of ${position} at A P Technologies, Kolhapur. Your offer letter is attached. Please read it, and reply to confirm your acceptance${link ? ` by ${link}` : ''}. Call us if you have any questions.`;
+      return `Namaste ${first}, congratulations! We are happy to offer you the position of ${position} at A P Technovation. Your offer letter is attached. Please read it, and reply to confirm your acceptance${link ? ` by ${link}` : ''}. Call us if you have any questions.`;
     case 'hold':
       return `Namaste ${first}, thank you for your time. We are still speaking with other candidates for ${position} and will get back to you within a week.`;
     case 'reject':
-      return `Namaste ${first}, thank you for your time and interest in A P Technologies. We have decided to go ahead with other candidates for ${position}. We wish you all the best.`;
+      return `Namaste ${first}, thank you for your time and interest in A P Technovation. We have decided to go ahead with other candidates for ${position}. We wish you all the best.`;
     case 'pool':
       return `Namaste ${first}, thank you for speaking with us. We do not have the right opening for you just now, but we will keep your details and contact you when one comes up.`;
   }

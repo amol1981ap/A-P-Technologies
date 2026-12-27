@@ -141,7 +141,7 @@ const QUESTION_SCHEMA = {
   additionalProperties: false,
 };
 
-const QUESTION_RULES = `You write test questions for the training academy of A P Technologies, a GFRP rebar maker in Kolhapur, India. Staff take the tests on their phones right after watching a video.
+const QUESTION_RULES = `You write test questions for the training academy of A P Technovation, a GFRP rebar maker in Maharashtra, India (Panvel and Kolhapur units). Staff take the tests on their phones right after watching a video.
 
 Every question follows the ASK formula:
 - knowledge: a fact stated in the video. One correct choice (5 points), the rest wrong (0).

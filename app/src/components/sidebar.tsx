@@ -32,7 +32,7 @@ export function Sidebar() {
     <View style={[styles.side, { backgroundColor: c.card, borderRightColor: c.line }]}>
       <View style={styles.brandBox}>
         <Text style={[styles.brand, { color: c.text }]}>Control Centre</Text>
-        <Text style={[styles.sub, { color: c.textSecondary }]}>A P Technologies</Text>
+        <Text style={[styles.sub, { color: c.textSecondary }]}>A P Technovation</Text>
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: Spacing.two, paddingBottom: Spacing.three, gap: Spacing.one }}>
         {groups.map((g) => (

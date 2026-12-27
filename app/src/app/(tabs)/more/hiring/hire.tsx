@@ -77,8 +77,8 @@ function Hire() {
     const startDay = done.start;
     const first = candidate.name.split(/\s+/)[0];
     const welcome = done.login
-      ? `Namaste ${first}, welcome to A P Technologies! Your Control Centre login is ready.\nLogin: ${done.login}\nPassword: ${password}\nOpen the app, sign in and change the password. Your training and first-week plan are inside. See you on ${formatDate(startDay)}.`
-      : `Namaste ${first}, welcome to A P Technologies! Your training and first-week plan are now in Control Centre. See you on ${formatDate(startDay)}.`;
+      ? `Namaste ${first}, welcome to A P Technovation! Your Control Centre login is ready.\nLogin: ${done.login}\nPassword: ${password}\nOpen the app, sign in and change the password. Your training and first-week plan are inside. See you on ${formatDate(startDay)}.`
+      : `Namaste ${first}, welcome to A P Technovation! Your training and first-week plan are now in Control Centre. See you on ${formatDate(startDay)}.`;
     return (
       <Screen nested>
         <Header eyebrow="Joining" title={`${candidate.name} is hired`} />

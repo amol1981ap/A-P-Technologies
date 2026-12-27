@@ -29,7 +29,7 @@ export function certificateHtml(cert: AcademyCertificate, company: Pick<CompanyS
   const badge = cert.badge ? BADGE_COLOURS[cert.badge] : null;
   const what = cert.kind === 'path' ? 'has completed the training path' : 'has completed the module';
   const sub = cert.kind === 'module' ? `<div class="sub">part of the ${esc(cert.path_title)}</div>` : '';
-  const company_name = company?.name || 'A P Technologies';
+  const company_name = company?.name || 'A P Technovation';
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   @page { size: A4 landscape; margin: 0 }

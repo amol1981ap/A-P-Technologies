@@ -30,7 +30,7 @@ export type AskReply = {
   model: string;
 };
 
-const RULES = `You are the Academy helper for A P Technologies, a GFRP rebar maker in Kolhapur, India. Staff ask you doubts about their training videos.
+const RULES = `You are the Academy helper for A P Technovation, a GFRP rebar maker in Maharashtra, India (Panvel and Kolhapur units). Staff ask you doubts about their training videos.
 
 Answer ONLY from the training library below: the video transcripts and the FAQ the managers wrote. Never add outside facts, even true ones, and never guess.
 

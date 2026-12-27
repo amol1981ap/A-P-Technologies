@@ -127,7 +127,7 @@ function appointmentLetter({ company: c, offer: o, candidate: p }: LetterInput, 
   ${clause('Confidentiality', `<p>You are bound by the confidentiality agreement signed with this letter, during your employment and after it ends.</p>`)}
   ${clause('Conduct', `<p>You will act honestly and carefully, follow safety rules at the works and on site, and look after company property. Dishonesty, misuse of company money or material, or serious misconduct may lead to dismissal without notice.</p>`)}
   ${clause('Company property', `<p>On leaving, you will return all company property, documents, data, phones and logins in your care.</p>`)}
-  ${clause('Governing law', `<p>This appointment is governed by the laws of India. Courts at Kolhapur, Maharashtra will have jurisdiction.</p>`)}
+  ${clause('Governing law', `<p>This appointment is governed by the laws of India. Courts at Panvel, Raigad, Maharashtra will have jurisdiction.</p>`)}
   <p>Please sign the copy of this letter to confirm your acceptance.</p>
   ${sign(c, o, 'Accepted by ' + p.name)}
   </section>`;
@@ -161,7 +161,7 @@ function nda({ company: c, offer: o, candidate: p }: LetterInput, date: string) 
   <h3>5. How long it lasts</h3>
   <p>This agreement applies during employment and for two years after it ends; trade secrets such as formulations and process settings stay confidential for as long as they remain secret.</p>
   <h3>6. Breach</h3>
-  <p>A breach may cause the Company serious harm. The Company may seek an injunction, damages and any other remedy allowed by law. The laws of India apply, and courts at Kolhapur, Maharashtra have jurisdiction.</p>
+  <p>A breach may cause the Company serious harm. The Company may seek an injunction, damages and any other remedy allowed by law. The laws of India apply, and courts at Panvel, Raigad, Maharashtra have jurisdiction.</p>
   ${sign(c, o, 'Employee: ' + p.name)}
   </section>`;
 }

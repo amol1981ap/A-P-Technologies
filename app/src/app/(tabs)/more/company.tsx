@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import type { CompanySettings } from '@/lib/database.types';
 import { blankToNull, GSTIN_PATTERN, useCompany, useSaveCompany } from '@/lib/queries';
 
-const KEYS = ['name', 'gstin', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms'] as const;
+const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms'] as const;
 type Key = (typeof KEYS)[number];
 type Form = Record<Key, string>;
 
@@ -60,10 +60,16 @@ function CompanyForm({ data }: { data: CompanySettings }) {
       {!isOwner ? <Notice>Only the owner can change these details.</Notice> : null}
       <Label style={{ marginLeft: Spacing.one }}>Business</Label>
       <Card style={{ gap: Spacing.three }}>
-        <Field label="Company name" value={f.name} onChangeText={set('name')} editable={e} autoCapitalize="words" />
+        <Field label="Legal name" value={f.name} onChangeText={set('name')} editable={e} autoCapitalize="words" hint="Printed on invoices, quotes and letters" />
+        <Field label="Brand name" value={f.brand_name} onChangeText={set('brand_name')} editable={e} autoCapitalize="words" hint="Short name used in messages, posts and screens" />
         <Field label="GSTIN" value={f.gstin} onChangeText={set('gstin')} editable={e} autoCapitalize="characters" />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Field label="CIN" value={f.cin} onChangeText={set('cin')} editable={e} autoCapitalize="characters" /></View>
+          <View style={{ flex: 1 }}><Field label="Udyam no." value={f.udyam_no} onChangeText={set('udyam_no')} editable={e} autoCapitalize="characters" /></View>
+        </View>
+        <Field label="Directors" value={f.directors} onChangeText={set('directors')} editable={e} multiline hint="One per line" />
         <Field label="Office address" value={f.office_address} onChangeText={set('office_address')} editable={e} multiline hint="Printed on quotations and invoices" />
-        <Field label="Works address" value={f.works_address} onChangeText={set('works_address')} editable={e} multiline hint="Factory. Printed on quotations and invoices" />
+        <Field label="Works address" value={f.works_address} onChangeText={set('works_address')} editable={e} multiline hint="Factory units, one per line. Printed on quotations and invoices" />
         <Field label="State" value={f.state} onChangeText={set('state')} editable={e} autoCapitalize="words" hint="Used to split GST into CGST, SGST or IGST" />
       </Card>
       <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Contact</Label>

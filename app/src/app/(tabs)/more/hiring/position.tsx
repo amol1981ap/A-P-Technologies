@@ -79,7 +79,7 @@ function ShareJob({ p }: { p: HiringPosition }) {
   const [src, setSrc] = useState<Channel>('whatsapp');
   const [done, setDone] = useState<string | null>(null);
   const link = jobLink(p.slug, src);
-  const post = `We are hiring: ${p.title} at A P Technologies, Kolhapur (GFRP rebar manufacturer). ${p.one_liner} Apply here: ${link}`;
+  const post = `We are hiring: ${p.title} at A P Technovation (GFRP rebar manufacturer, Maharashtra). ${p.one_liner} Apply here: ${link}`;
   return (
     <Card style={{ gap: 10 }}>
       <Label>Job link for posting</Label>

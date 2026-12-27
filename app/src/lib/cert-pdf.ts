@@ -4,6 +4,7 @@ import type { TestWithValues } from './tests-queries';
 
 const esc = (s: string | null | undefined) =>
   (s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const nl = (s: string | null | undefined) => esc(s).replace(/\n/g, '<br>');
 
 export type CertLine = { name: string; metres: number; batch_no: string | null };
 
@@ -42,9 +43,9 @@ export function certificateHtml(a: { company: CompanySettings; party: Party | nu
 </style></head><body>
   <div class="top">
     <div><h1>${esc(c.name)}</h1>
-      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${esc(c.works_address)}</div>` : ''}
+      ${c.works_address ? `<div class="muted"><strong>Works:</strong> ${nl(c.works_address)}</div>` : ''}
       ${c.office_address ? `<div class="muted"><strong>Office:</strong> ${esc(c.office_address)}</div>` : ''}
-      ${c.gstin ? `<div class="muted">GSTIN ${esc(c.gstin)}</div>` : ''}</div>
+      ${c.gstin || c.cin || c.udyam_no ? `<div class="muted">${[c.gstin && `GSTIN ${esc(c.gstin)}`, c.cin && `CIN ${esc(c.cin)}`, c.udyam_no && `Udyam ${esc(c.udyam_no)}`].filter(Boolean).join(' · ')}</div>` : ''}</div>
     <div class="right"><div style="font-size:18px;font-weight:700">TEST CERTIFICATE</div><div>Despatch ${esc(d.number)}</div>${d.delivered_at || d.created_at ? `<div class="muted">${formatDate(d.delivered_at ?? d.created_at)}</div>` : ''}</div>
   </div>
   <h2 style="margin-top:14px">Supplied to</h2>

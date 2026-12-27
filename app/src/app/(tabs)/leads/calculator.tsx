@@ -44,7 +44,7 @@ export default function CalculatorScreen() {
   function share() {
     setMsg('');
     if (!valid) return setMsg('Enter the steel quantity first.');
-    const text = `${company.data?.name ?? 'A P Technologies'}: for ${formatNum(t, 1)} t of ${dia} mm steel bar (${formatNum(metres)} m), the same length in GFRP weighs about ${formatNum(gfrpT, 2)} t, ${pct}% lighter. Indicative, same-diameter basis; the engineer designs the final bar size. Happy to share test reports.`;
+    const text = `${company.data?.brand_name || company.data?.name || 'A P Technovation'}: for ${formatNum(t, 1)} t of ${dia} mm steel bar (${formatNum(metres)} m), the same length in GFRP weighs about ${formatNum(gfrpT, 2)} t, ${pct}% lighter. Indicative, same-diameter basis; the engineer designs the final bar size. Happy to share test reports.`;
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`);
   }
 

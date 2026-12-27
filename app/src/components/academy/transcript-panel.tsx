@@ -205,7 +205,7 @@ export function TranscriptPanel({ lesson }: { lesson: AcademyLesson }) {
               value={captions}
               onChangeText={setCaptions}
               multiline
-              placeholder={'0:00\nWelcome to A P Technologies…'}
+              placeholder={'0:00\nWelcome to A P Technovation…'}
               hint="YouTube Studio › Subtitles › ⋮ › Download (.srt or .vtt), or open the video’s transcript and copy it with the times."
             />
             <Button label="Save transcript" onPress={savePasted} />
