@@ -2,7 +2,7 @@ BEGIN:VCARD
 VERSION:3.0
 N:Patil;Amol K;;;
 FN:Amol K Patil
-ORG:A P Technologies
+ORG:A P Technovation Private Limited
 TITLE:Chief Executive Officer
 TEL;TYPE=CELL,VOICE:+918180821364
 item1.TEL:+919921854199
@@ -10,5 +10,5 @@ item1.X-ABLabel:WhatsApp Business
 EMAIL;TYPE=WORK:support@aptechno.biz
 EMAIL;TYPE=INTERNET:amolp3727@gmail.com
 URL:https://ap-technologies-henna.vercel.app/
-ADR;TYPE=WORK:;;A/p. Mangaon\, Tal. Hatkanangale;Kolhapur;Maharashtra;416118;India
+ADR;TYPE=WORK:;;Flat 303\, Pushpa Sargam Apartment\, Sector 19\, New Panvel East;Panvel;Maharashtra;410206;India
 END:VCARD

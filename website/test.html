@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Values test | A P Technologies</title>
+<title>Values test | A P Technovation</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,13 +35,13 @@
   function blankW() { return { chars: 0, ms: 0, keys: 0, backspaces: 0, maxChunk: 0 }; }
 
   function waHelp() {
-    return el('a', { class: 'btn btn-primary', href: C.waLink('Hello, I applied for a job at A P Technologies. My values test link: ' + location.href), text: t('whatsapp') });
+    return el('a', { class: 'btn btn-primary', href: C.waLink('Hello, I applied for a job at A P Technovation. My values test link: ' + location.href), text: t('whatsapp') });
   }
 
   function message(title, text, withWa) {
     app.innerHTML = '';
     app.appendChild(el('div', { class: 'cr', style: 'padding:40px 0' }, [
-      el('div', { class: 'eyebrow', text: 'A P Technologies' }),
+      el('div', { class: 'eyebrow', text: 'A P Technovation' }),
       el('h1', { text: title }),
       el('p', { class: 'lead', text: text }),
       withWa ? el('p', { style: 'margin-top:20px' }, [waHelp()]) : null
@@ -62,7 +62,7 @@
       rules.appendChild(el('li', {}, [el('b', { text: String(i + 1) }), el('span', { text: t(k) })]));
     });
     app.appendChild(el('div', { class: 'cr', style: 'padding:24px 0' }, [
-      el('div', { class: 'cr-top' }, [el('span', { class: 'brand' }, [el('img', { class: 'brand-logo', src: 'img/logo.png', alt: '', width: '28', height: '28' }), el('span', { text: 'A P Technologies' })])]),
+      el('div', { class: 'cr-top' }, [el('span', { class: 'brand' }, [el('img', { class: 'brand-logo', src: 'img/logo.png', alt: '', width: '28', height: '28' }), el('span', { text: 'A P Technovation' })])]),
       el('div', { class: 'eyebrow', text: t('testTitle') }),
       el('h1', { text: t('hello') + (info.name ? ', ' + info.name : '') }),
       el('p', { class: 'lead', text: t('forRole') + ' ' + info.position }),

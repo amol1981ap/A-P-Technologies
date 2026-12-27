@@ -5,8 +5,8 @@
   // ── Language (English, Hindi, Marathi) ─────────────────────────────────────
   var STR = {
     en: {
-      careers: 'Careers', backHome: '← A P Technologies', openings: 'Work with us',
-      openingsLead: 'We make GFRP rebars in Kolhapur. Small team, real ownership, and work that matters on every site we supply.',
+      careers: 'Careers', backHome: '← A P Technovation', openings: 'Work with us',
+      openingsLead: 'We make GFRP rebars in Panvel and Kolhapur. Small team, real ownership, and work that matters on every site we supply.',
       noOpenings: 'No openings right now. Send your CV on WhatsApp and we will contact you when something opens up.',
       view: 'See the job and apply →', loading: 'Loading…', loadFail: 'Could not load. Please check your internet and try again.',
       whatYouDo: 'What you will do', whatYouNeed: 'What you need', incentive: 'Incentive', applyTitle: 'Apply',
@@ -16,7 +16,7 @@
       years: 'Years of experience', current: 'Current or last job', currentHint: 'Company and role, e.g. "XYZ Steels, sales executive"',
       currentPay: 'Current pay per month (₹)', expectedPay: 'Expected pay per month (₹)', notice: 'Notice period (days)',
       note: 'Anything you want us to know (optional)', cv: 'CV (optional)', cvHint: 'PDF, Word or a photo. Up to 5 MB.',
-      consent: 'A P Technologies may contact me by phone and WhatsApp about this job.', submit: 'Send application',
+      consent: 'A P Technovation may contact me by phone and WhatsApp about this job.', submit: 'Send application',
       sending: 'Sending…', cvSending: 'Uploading your CV…', errName: 'Enter your full name.', errPhone: 'Enter a valid 10-digit mobile number.',
       errCity: 'Enter your city or town.', errConsent: 'Please tick the box to agree.', errCv: 'The CV must be a PDF, Word file or photo under 5 MB.',
       cvFailed: 'Your application is saved, but the CV did not upload. You can send it to us on WhatsApp.',
@@ -45,8 +45,8 @@
       whatsapp: 'Message us on WhatsApp'
     },
     hi: {
-      careers: 'करियर', backHome: '← A P Technologies', openings: 'हमारे साथ काम करें',
-      openingsLead: 'हम कोल्हापुर में GFRP सरिया बनाते हैं। छोटी टीम, असली ज़िम्मेदारी, और ऐसा काम जो हर साइट पर मायने रखता है।',
+      careers: 'करियर', backHome: '← A P Technovation', openings: 'हमारे साथ काम करें',
+      openingsLead: 'हम पनवेल और कोल्हापुर में GFRP सरिया बनाते हैं। छोटी टीम, असली ज़िम्मेदारी, और ऐसा काम जो हर साइट पर मायने रखता है।',
       noOpenings: 'अभी कोई जगह खाली नहीं है। अपना CV WhatsApp पर भेजें, जगह खुलते ही हम संपर्क करेंगे।',
       view: 'नौकरी देखें और आवेदन करें →', loading: 'लोड हो रहा है…', loadFail: 'लोड नहीं हो पाया। इंटरनेट जाँचकर फिर कोशिश करें।',
       whatYouDo: 'आपका काम', whatYouNeed: 'आपमें क्या होना चाहिए', incentive: 'इंसेंटिव', applyTitle: 'आवेदन करें',
@@ -56,7 +56,7 @@
       years: 'अनुभव के साल', current: 'अभी की या पिछली नौकरी', currentHint: 'कंपनी और पद, जैसे "XYZ Steels, सेल्स एग्ज़िक्यूटिव"',
       currentPay: 'अभी की मासिक तनख़्वाह (₹)', expectedPay: 'अपेक्षित मासिक तनख़्वाह (₹)', notice: 'नोटिस पीरियड (दिन)',
       note: 'कुछ और बताना चाहें (ज़रूरी नहीं)', cv: 'CV (ज़रूरी नहीं)', cvHint: 'PDF, Word या फ़ोटो। 5 MB तक।',
-      consent: 'A P Technologies इस नौकरी के बारे में मुझसे फ़ोन और WhatsApp पर संपर्क कर सकती है।', submit: 'आवेदन भेजें',
+      consent: 'A P Technovation इस नौकरी के बारे में मुझसे फ़ोन और WhatsApp पर संपर्क कर सकती है।', submit: 'आवेदन भेजें',
       sending: 'भेजा जा रहा है…', cvSending: 'CV अपलोड हो रहा है…', errName: 'अपना पूरा नाम लिखें।', errPhone: 'सही 10 अंकों का मोबाइल नंबर लिखें।',
       errCity: 'अपना शहर या गाँव लिखें।', errConsent: 'सहमति के लिए बॉक्स पर टिक करें।', errCv: 'CV 5 MB से छोटी PDF, Word फ़ाइल या फ़ोटो होनी चाहिए।',
       cvFailed: 'आपका आवेदन सेव हो गया, पर CV अपलोड नहीं हुआ। आप उसे WhatsApp पर भेज सकते हैं।',
@@ -84,8 +84,8 @@
       whatsapp: 'WhatsApp पर मैसेज करें'
     },
     mr: {
-      careers: 'करिअर', backHome: '← A P Technologies', openings: 'आमच्यासोबत काम करा',
-      openingsLead: 'आम्ही कोल्हापूरमध्ये GFRP सळ्या बनवतो. छोटी टीम, खरी जबाबदारी, आणि प्रत्येक साइटवर महत्त्वाचे ठरणारे काम.',
+      careers: 'करिअर', backHome: '← A P Technovation', openings: 'आमच्यासोबत काम करा',
+      openingsLead: 'आम्ही पनवेल आणि कोल्हापूरमध्ये GFRP सळ्या बनवतो. छोटी टीम, खरी जबाबदारी, आणि प्रत्येक साइटवर महत्त्वाचे ठरणारे काम.',
       noOpenings: 'सध्या कोणतीही जागा रिकामी नाही. तुमचा CV WhatsApp वर पाठवा, जागा निघताच आम्ही संपर्क करू.',
       view: 'नोकरी पहा आणि अर्ज करा →', loading: 'लोड होत आहे…', loadFail: 'लोड झाले नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.',
       whatYouDo: 'तुमचे काम', whatYouNeed: 'तुमच्याकडे काय हवे', incentive: 'इन्सेंटिव्ह', applyTitle: 'अर्ज करा',
@@ -95,7 +95,7 @@
       years: 'अनुभवाची वर्षे', current: 'सध्याची किंवा मागची नोकरी', currentHint: 'कंपनी आणि पद, उदा. "XYZ Steels, सेल्स एक्झिक्युटिव्ह"',
       currentPay: 'सध्याचा मासिक पगार (₹)', expectedPay: 'अपेक्षित मासिक पगार (₹)', notice: 'नोटीस पीरियड (दिवस)',
       note: 'आणखी काही सांगायचे असल्यास (गरजेचे नाही)', cv: 'CV (गरजेचे नाही)', cvHint: 'PDF, Word किंवा फोटो. 5 MB पर्यंत.',
-      consent: 'A P Technologies या नोकरीबद्दल माझ्याशी फोन आणि WhatsApp वर संपर्क करू शकते.', submit: 'अर्ज पाठवा',
+      consent: 'A P Technovation या नोकरीबद्दल माझ्याशी फोन आणि WhatsApp वर संपर्क करू शकते.', submit: 'अर्ज पाठवा',
       sending: 'पाठवत आहे…', cvSending: 'CV अपलोड होत आहे…', errName: 'तुमचे पूर्ण नाव लिहा.', errPhone: 'योग्य 10 अंकी मोबाइल नंबर लिहा.',
       errCity: 'तुमचे शहर किंवा गाव लिहा.', errConsent: 'संमतीसाठी बॉक्सवर टिक करा.', errCv: 'CV 5 MB पेक्षा लहान PDF, Word फाइल किंवा फोटो असावा.',
       cvFailed: 'तुमचा अर्ज सेव झाला, पण CV अपलोड झाला नाही. तुम्ही तो WhatsApp वर पाठवू शकता.',

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job | A P Technologies</title>
-<meta name="description" content="Apply for a job at A P Technologies, Kolhapur.">
+<title>Job | A P Technovation</title>
+<meta name="description" content="Apply for a job at A P Technovation, Maharashtra.">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
 <body>
 <main class="cr">
   <div class="cr-top">
-    <a class="brand" href="careers.html"><img class="brand-logo" src="img/logo.png" alt="" width="28" height="28"><span>A P Technologies</span></a>
+    <a class="brand" href="careers.html"><img class="brand-logo" src="img/logo.png" alt="" width="28" height="28"><span>A P Technovation</span></a>
     <div id="langs"></div>
   </div>
   <div id="job" aria-live="polite"><p class="muted" data-t="loading">Loading…</p></div>
@@ -79,7 +79,7 @@
   function renderJob() {
     jobBox.innerHTML = '';
     if (!job) return;
-    document.title = job.title + ' | A P Technologies';
+    document.title = job.title + ' | A P Technovation';
     var chips = el('div', { class: 'chips' });
     [job.department, job.location, job.work_mode, job.timings, job.experience].forEach(function (c) { if (c) chips.appendChild(el('span', { class: 'chip', text: c })); });
     jobBox.appendChild(el('a', { href: 'careers.html' + (src ? '?src=' + encodeURIComponent(src) : ''), class: 'small', text: '← ' + C.t('careers') }));

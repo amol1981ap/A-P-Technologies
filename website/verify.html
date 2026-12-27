@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check a certificate | A P Technologies</title>
-<meta name="description" content="Check that an A P Technologies Academy certificate is genuine.">
+<title>Check a certificate | A P Technovation</title>
+<meta name="description" content="Check that an A P Technovation Academy certificate is genuine.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@
 </head>
 <body>
 <main class="verify">
-  <a class="back" href="./">← A P Technologies</a>
+  <a class="back" href="./">← A P Technovation</a>
   <div class="muted" style="margin:0;letter-spacing:.12em;text-transform:uppercase;font-size:12px">Academy</div>
   <h1>Check a certificate</h1>
   <p class="lead">Enter the code printed at the bottom of the certificate, for example APT-ACD-2026-0042-7AB2.</p>
@@ -79,7 +79,7 @@
           (d.signed_by ? '<dt>Signed by</dt><dd>' + esc(d.signed_by) + '</dd>' : '') +
           '<dt>Code</dt><dd class="code">' + esc(d.code) + '</dd>';
         if (!d.valid) return show('bad', '<div class="state">This certificate was withdrawn on ' + day(d.withdrawn_at) + '</div><dl>' + rows + '</dl>');
-        show('ok', '<div class="state">✓ Genuine certificate</div><dl>' + rows + '</dl><div class="muted">Issued by the A P Technologies Academy.</div>');
+        show('ok', '<div class="state">✓ Genuine certificate</div><dl>' + rows + '</dl><div class="muted">Issued by the A P Technovation Academy.</div>');
       })
       .catch(function () { show('bad', '<div class="state">Could not check right now</div><div>Please try again in a minute.</div>'); });
   }

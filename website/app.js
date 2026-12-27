@@ -45,7 +45,7 @@
   var num = (cfg.whatsappNumber || '').replace(/\D/g, '');
   function waLink(text) { return 'https://wa.me/' + num + '?text=' + encodeURIComponent(text); }
   var footerWa = document.getElementById('footer-wa');
-  if (footerWa && /^\d{10,15}$/.test(num)) footerWa.href = waLink('Hello A P Technologies, I would like to know more about GFRP rebars.');
+  if (footerWa && /^\d{10,15}$/.test(num)) footerWa.href = waLink('Hello A P Technovation, I would like to know more about GFRP rebars.');
 
   var form = document.getElementById('enquiry-form');
   var msg = document.getElementById('form-msg');
@@ -150,7 +150,7 @@
     ask.appendChild(el('h3', '', 'Need another document?'));
     ask.appendChild(el('p', '', 'Test reports and company documents for your project. Tell us what your consultant needs.'));
     var wa = el('a', 'btn btn-primary btn-sm', 'Ask on WhatsApp');
-    wa.href = /^\d{10,15}$/.test(num) ? waLink('Hello A P Technologies, please send the documents for GFRP rebars.') : '#enquiry';
+    wa.href = /^\d{10,15}$/.test(num) ? waLink('Hello A P Technovation, please send the documents for GFRP rebars.') : '#enquiry';
     ask.appendChild(wa);
     docList.appendChild(ask);
   }
