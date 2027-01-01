@@ -22,6 +22,7 @@ export default function LeadsLayout() {
       <Stack.Screen name="quote" options={{ title: 'Quote' }} />
       <Stack.Screen name="prospects" options={{ title: 'Prospects' }} />
       <Stack.Screen name="calculator" options={{ title: 'Steel vs GFRP' }} />
+      <Stack.Screen name="share" options={{ title: 'WhatsApp lead' }} />
     </Stack>
   );
 }

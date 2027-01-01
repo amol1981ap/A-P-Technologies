@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, View } from 'react-native';
 
 import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
@@ -20,8 +20,11 @@ import {
   useCreateQuoteFromLead,
   useLead,
   useQuotes,
+  useLeads,
   useSaveLead,
+  useWhatsAppMessages,
 } from '@/lib/sales-queries';
+import { last10, readEnquiry } from '@/lib/whatsapp-text';
 
 const ROLES = ['Contractor', 'Developer / Builder', 'Consultant', 'Government', 'Dealer', 'Other'];
 const PROJECTS = ['Highway / NHAI', 'Drainage', 'Sewage / STP', 'Coastal', 'Industrial flooring', 'Building', 'Other'];
@@ -29,13 +32,31 @@ const SOURCES = (Object.keys(LEAD_SOURCE_LABEL) as LeadSource[]).map((s) => ({ v
 const toOpts = (a: string[]) => a.map((v) => ({ value: v, label: v }));
 
 export default function LeadScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, shared } = useLocalSearchParams<{ id?: string; shared?: string }>();
   const { data: existing, isLoading } = useLead(id);
   if (id && (isLoading || !existing)) return <Loading />;
-  return <LeadForm key={existing?.id ?? 'new'} existing={existing ?? null} />;
+  const text = !id && typeof shared === 'string' ? shared.slice(0, 4000) : '';
+  return <LeadForm key={existing?.id ?? `new-${text.length}`} existing={existing ?? null} shared={text} />;
 }
 
-function LeadForm({ existing }: { existing: Lead | null }) {
+/** A new lead made from a shared WhatsApp message starts with what the message says. */
+function fromShared(text: string): Partial<Lead> | null {
+  if (!text.trim()) return null;
+  const r = readEnquiry(text);
+  return {
+    contact_name: r.contact_name ?? '',
+    phone: r.phone,
+    buyer_role: r.buyer_role,
+    project_type: r.project_type,
+    location: r.location,
+    quantity_note: r.quantity_note,
+    source: 'whatsapp',
+    notes: `Shared from WhatsApp:\n${text}`.slice(0, 1000),
+  };
+}
+
+function LeadForm({ existing, shared }: { existing: Lead | null; shared: string }) {
+  const start = existing ?? fromShared(shared);
   const save = useSaveLead();
   const calling = useCalling();
   const c = useTheme();
@@ -49,20 +70,28 @@ function LeadForm({ existing }: { existing: Lead | null }) {
   const company = useCompany();
   const quotes = useQuotes();
   const consultants = useParties('consultant');
+  const whatsapp = useWhatsAppMessages(existing?.id);
 
-  const [name, setName] = useState(existing?.contact_name ?? '');
-  const [org, setOrg] = useState(existing?.company ?? '');
-  const [phone, setPhone] = useState(existing?.phone ?? '');
-  const [role, setRole] = useState<string | null>(existing?.buyer_role ?? null);
-  const [project, setProject] = useState<string | null>(existing?.project_type ?? null);
-  const [location, setLocation] = useState(existing?.location ?? '');
-  const [qty, setQty] = useState(existing?.quantity_note ?? '');
-  const [source, setSource] = useState<LeadSource>(existing?.source ?? 'phone');
-  const [notes, setNotes] = useState(existing?.notes ?? '');
-  const [campaign, setCampaign] = useState(existing?.campaign ?? '');
+  const [name, setName] = useState(start?.contact_name ?? '');
+  const [org, setOrg] = useState(start?.company ?? '');
+  const [phone, setPhone] = useState(start?.phone ?? '');
+  const [role, setRole] = useState<string | null>(start?.buyer_role ?? null);
+  const [project, setProject] = useState<string | null>(start?.project_type ?? null);
+  const [location, setLocation] = useState(start?.location ?? '');
+  const [qty, setQty] = useState(start?.quantity_note ?? '');
+  const [source, setSource] = useState<LeadSource>(start?.source ?? 'phone');
+  const [notes, setNotes] = useState(start?.notes ?? '');
+  const [campaign, setCampaign] = useState(start?.campaign ?? '');
   const [influencer, setInfluencer] = useState<string | null>(existing?.influencer_id ?? null);
   const [score, setScore] = useState<LeadScore | 'auto'>(existing?.score ?? 'auto');
   const [msg, setMsg] = useState('');
+  const allLeads = useLeads();
+  // Someone already in the inbox with this number: open that lead instead of adding them twice.
+  const sameNumber = useMemo(() => {
+    const key = last10(phone);
+    if (existing || !key) return null;
+    return (allLeads.data ?? []).find((l) => last10(l.phone) === key) ?? null;
+  }, [allLeads.data, existing, phone]);
 
   const closed = existing?.status === 'won' || existing?.status === 'lost';
   const myQuotes = (quotes.data ?? []).filter((q) => q.quote.lead_id === existing?.id);
@@ -155,7 +184,49 @@ function LeadForm({ existing }: { existing: Lead | null }) {
         </Card>
       ) : null}
 
+      {!existing && shared ? (
+        <Notice>
+          Filled in from the WhatsApp message. Check each field.{!phone ? ' The message has no phone number: in WhatsApp, tap the name at the top of the chat and copy the number here.' : ''}
+        </Notice>
+      ) : null}
+      {sameNumber ? (
+        <Card style={{ gap: 10 }}>
+          <Body size={14}>
+            {sameNumber.company || sameNumber.contact_name} is already in leads with this number ({STAGE_LABEL[sameNumber.status]}).
+          </Body>
+          <Button label="Open that lead" size="small" variant="secondary" onPress={() => router.replace({ pathname: '/leads/lead', params: { id: sameNumber.id } })} />
+        </Card>
+      ) : null}
+
       {existing ? <LeadReadCard leadId={existing.id} /> : null}
+
+      {(whatsapp.data ?? []).length > 0 ? (
+        <>
+          <Label style={{ marginLeft: Spacing.one }}>WhatsApp</Label>
+          <Card style={{ gap: 10 }}>
+            {(whatsapp.data ?? []).slice(-20).map((m) => (
+              <View
+                key={m.id}
+                style={{
+                  alignSelf: m.direction === 'out' ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  backgroundColor: m.direction === 'out' ? c.primarySoft : c.background,
+                  borderRadius: 12,
+                  paddingVertical: 8,
+                  paddingHorizontal: 12,
+                  gap: 2,
+                }}>
+                <Body size={14}>{m.body || `[${m.kind}]`}</Body>
+                <Body muted size={11}>
+                  {m.direction === 'out' ? 'Auto-reply · ' : ''}
+                  {new Date(m.received_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {m.ad_headline ? ` · from ad: ${m.ad_headline}` : ''}
+                </Body>
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {myQuotes.length > 0 ? (
         <>

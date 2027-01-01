@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { STAGE_LABEL } from '@/constants/sales';
 
 import { addDaysIso } from './calc';
-import type { Lead, LeadStatus, Party, Quote, QuoteItem, QuoteStatus } from './database.types';
+import type { Lead, LeadStatus, Party, Quote, QuoteItem, QuoteStatus, WhatsAppMessage } from './database.types';
 import { supabase } from './supabase';
 
 function unwrap<R extends { data: unknown; error: { message: string } | null }>(res: R): NonNullable<R['data']> {
@@ -51,6 +51,16 @@ export function useLead(id: string | undefined) {
     queryKey: ['lead', id],
     enabled: !!id,
     queryFn: async () => unwrap(await supabase.from('leads').select('*').eq('id', id!).single()),
+  });
+}
+
+/** WhatsApp messages on the Business number for one lead, oldest first. */
+export function useWhatsAppMessages(leadId: string | undefined) {
+  return useQuery({
+    queryKey: ['whatsapp', leadId],
+    enabled: !!leadId,
+    queryFn: async (): Promise<WhatsAppMessage[]> =>
+      unwrap(await supabase.from('whatsapp_messages').select('*').eq('lead_id', leadId!).order('received_at', { ascending: true }).limit(100)),
   });
 }
 

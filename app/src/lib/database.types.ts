@@ -50,6 +50,8 @@ export type CompanySettings = {
   bank_account: string | null;
   bank_ifsc: string | null;
   quote_terms: string | null;
+  /** Sent once to a new WhatsApp enquirer. Empty = off. */
+  whatsapp_auto_reply: string | null;
   updated_at: string;
 };
 
@@ -1133,6 +1135,20 @@ export type HiringScore = {
 type HiringPositionEdit = Partial<Omit<HiringPosition, 'id' | 'created_at' | 'updated_at'>>;
 type HiringQuestionEdit = Partial<Omit<HiringQuestion, 'id' | 'created_at' | 'updated_at'>>;
 
+/** A WhatsApp message on the Business number, linked to a lead. Written only by the whatsapp-leads function. */
+export type WhatsAppMessage = {
+  id: string;
+  lead_id: string | null;
+  from_phone: string;
+  from_name: string | null;
+  to_number: string | null;
+  kind: string;
+  body: string | null;
+  ad_headline: string | null;
+  direction: 'in' | 'out';
+  received_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -1140,6 +1156,7 @@ export type Database = {
       company_settings: Table<CompanySettings, Partial<CompanySettings>>;
       products: Table<Product, Pick<Product, 'diameter_mm'> & Partial<Omit<Product, 'id' | 'created_at' | 'updated_at'>>>;
       rates: Table<Rate, Pick<Rate, 'product_id' | 'rate_per_kg'> & Partial<Pick<Rate, 'gst_percent' | 'effective_from'>>>;
+      whatsapp_messages: Table<WhatsAppMessage, never>;
       leads: Table<Lead, Pick<Lead, 'contact_name'> & Partial<Omit<Lead, 'id' | 'contact_name' | 'created_at' | 'updated_at' | 'created_by'>>>;
       quotes: Table<Quote, Partial<Omit<Quote, 'id' | 'number' | 'created_at' | 'updated_at' | 'created_by'>>>;
       quote_items: Table<QuoteItem, Pick<QuoteItem, 'quote_id' | 'product_id' | 'metres'> & Partial<Pick<QuoteItem, 'rate_per_kg' | 'kg_per_m' | 'gst_percent'>>>;

@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import type { CompanySettings } from '@/lib/database.types';
 import { blankToNull, GSTIN_PATTERN, useCompany, useSaveCompany } from '@/lib/queries';
 
-const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms'] as const;
+const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms', 'whatsapp_auto_reply'] as const;
 type Key = (typeof KEYS)[number];
 type Form = Record<Key, string>;
 
@@ -97,6 +97,18 @@ function CompanyForm({ data }: { data: CompanySettings }) {
           editable={e}
           multiline
           placeholder="Delivery, payment, validity, freight…"
+        />
+      </Card>
+      <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>WhatsApp auto-reply</Label>
+      <Card style={{ gap: Spacing.three }}>
+        <Field
+          label="First reply to a new enquiry"
+          value={f.whatsapp_auto_reply}
+          onChangeText={set('whatsapp_auto_reply')}
+          editable={e}
+          multiline
+          placeholder="Thank you for contacting A P Technovation. Our team will call you shortly."
+          hint="Sent once, automatically, when someone messages the WhatsApp Business number for the first time. Leave empty for no auto-reply."
         />
       </Card>
       {isOwner ? (
