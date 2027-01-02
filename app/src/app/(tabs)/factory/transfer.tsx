@@ -50,7 +50,7 @@ export default function TransferScreen() {
     const id = raw.data?.find((r) => r.name === name)?.id;
     return id ? (materialCost.data?.get(id) ?? null) : null;
   };
-  const perMetre = costPerMetre({ entries: production.data ?? [], resinRate: matRate('Resin'), rovingRate: matRate('Glass fibre roving'), overheadPerM: companies.data.find((x) => x.id === 1)?.overhead_per_m ?? 0 });
+  const perMetre = costPerMetre({ entries: (production.data ?? []).filter((e) => e.company_id === fromId), resinRate: matRate('Resin'), rovingRate: matRate('Glass fibre roving'), overheadPerM: companies.data.find((x) => x.id === 1)?.overhead_per_m ?? 0 });
   const costPerKg = (pid: string) => {
     const m = perMetre.get(pid);
     const kg = byId.get(pid)?.kg_per_m;
@@ -136,7 +136,7 @@ export default function TransferScreen() {
               <Row2 label="Taxable value" value={formatInr(calc.taxable)} />
               <Row2 label="GST" value={formatInr(calc.cgst + calc.sgst + calc.igst)} />
               <Row2 label="Invoice total" value={formatInr(calc.total)} bold />
-              <Body muted size={12}>Transfer price is making cost plus 5%, as you set. Making cost is resin and roving at your average purchase price, plus your other cost per metre (More › Company details).</Body>
+              <Body muted size={12}>Transfer price is making cost plus 5%, as you set. Making cost is from the last 90 days of production at {UNIT_NAME[fromId]}: resin and roving at your average purchase price, plus your other cost per metre (More › Company details).</Body>
             </Card>
           ) : null}
           <ErrorText>{msg}</ErrorText>
