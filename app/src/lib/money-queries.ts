@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { addDaysIso } from './calc';
+import { addDaysIso, TRANSPORT_SAC } from './calc';
 import type { CompanyId, CompanySettings, Despatch, DespatchItem, Invoice, InvoiceItem, Order, OrderItem, Party, Payment, PaymentMode, Product, PurchaseOrder, StockTransfer } from './database.types';
 import { computeInvoice, type InvoiceLineInput } from './gst';
 import { productName } from './queries';
@@ -89,6 +89,8 @@ export function useInvoice(id: string | undefined) {
 
 // ───────────── Despatches waiting for an invoice ─────────────
 export type Uninvoiced = {
+  /** Transport to bill on this invoice, before GST (0 when ex-works or already billed). */
+  transport: number;
   despatch: Despatch;
   order: Order;
   party: Party;
@@ -103,9 +105,11 @@ export function useUninvoiced() {
     queryFn: async (): Promise<Uninvoiced[]> => {
       const [desp, inv] = await Promise.all([
         supabase.from('despatches').select('*').order('created_at', { ascending: false }).limit(300),
-        supabase.from('invoices').select('despatch_id, status').not('despatch_id', 'is', null),
+        supabase.from('invoices').select('despatch_id, order_id, status').not('despatch_id', 'is', null),
       ]);
-      const invoiced = new Set(unwrap(inv).filter((i) => i.status !== 'cancelled').map((i) => i.despatch_id));
+      const live = unwrap(inv).filter((i) => i.status !== 'cancelled');
+      const invoiced = new Set(live.map((i) => i.despatch_id));
+      const ordersInvoiced = new Set(live.map((i) => i.order_id));
       const open = unwrap(desp).filter((d) => !invoiced.has(d.id));
       if (open.length === 0) return [];
       const [items, orders, products] = await Promise.all([
@@ -126,7 +130,10 @@ export function useUninvoiced() {
         const order = orderRows.find((o) => o.id === despatch.order_id);
         const party = partyRows.find((p) => p.id === order?.party_id);
         if (!order || !party) return [];
-        return [{ despatch, order, party, items: itemRows.filter((i) => i.despatch_id === despatch.id), orderItems: oiRows.filter((i) => i.order_id === order.id), products: productRows }];
+        // Transport is billed once, on the order's first invoice (the oldest despatch waiting, if several are).
+        const firstOpen = open.filter((d) => d.order_id === order.id).at(-1)?.id === despatch.id;
+        const transport = order.transport_charge && order.transport_charge > 0 && !ordersInvoiced.has(order.id) && firstOpen ? order.transport_charge : 0;
+        return [{ despatch, order, party, items: itemRows.filter((i) => i.despatch_id === despatch.id), orderItems: oiRows.filter((i) => i.order_id === order.id), products: productRows, transport }];
       });
     },
   });
@@ -147,6 +154,10 @@ export function linesFromDespatch(u: Uninvoiced): { lines: InvoiceLineInput[]; m
       continue;
     }
     lines.push({ product_id: pid, description: name, hsn_code: p?.hsn_code ?? null, metres, kg_per_m: oi.kg_per_m, rate_per_kg: oi.rate_per_kg, gst_percent: oi.gst_percent });
+  }
+  if (u.transport > 0 && lines.length > 0) {
+    // A service line: quantity 1 × amount, at the goods' GST rate.
+    lines.push({ product_id: null, description: 'Transport to site', hsn_code: TRANSPORT_SAC, metres: 1, kg_per_m: 1, rate_per_kg: u.transport, gst_percent: Math.max(...lines.map((l) => l.gst_percent)) });
   }
   return { lines, missing };
 }
@@ -192,7 +203,7 @@ export function useIssueInvoice() {
           .single(),
       );
       try {
-        unwrap(await supabase.from('invoice_items').insert(calc.lines.map((l) => ({ invoice_id: draft.id, ...l }))).select());
+        unwrap(await supabase.from('invoice_items').insert(calc.lines.map((l) => ({ invoice_id: draft.id, ...l, ...(l.product_id == null ? { line_kind: 'service' as const, unit: 'trip' } : {}) }))).select());
       } catch (e) {
         await supabase.from('invoices').update({ status: 'cancelled' }).eq('id', draft.id);
         throw e;

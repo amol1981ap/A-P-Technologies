@@ -7,7 +7,7 @@ import { BigNumber, Body, Button, Card, Chip, ErrorText, Header, Label, Loading,
 import { monthStart } from '@/constants/sales';
 import { Spacing } from '@/constants/theme';
 import { useBusiness } from '@/lib/business';
-import { formatInr, formatNum, totals } from '@/lib/calc';
+import { formatInr, formatNum, totalsWithTransport } from '@/lib/calc';
 import type { CompanyId, CompanySettings } from '@/lib/database.types';
 import { ageing } from '@/lib/ledger';
 import { transferAsPurchase, useGstMonth, useInvoices } from '@/lib/money-queries';
@@ -68,7 +68,7 @@ export default function BusinessesScreen() {
         overdue: a.overdue,
         overdueCount: a.open.filter((r) => r.daysOverdue > 0).length,
         openOrders: open.length,
-        openOrderValue: open.reduce((s, o) => s + totals(o.items).total, 0),
+        openOrderValue: open.reduce((s, o) => s + totalsWithTransport(o.items, o.order.transport_charge).total, 0),
         stockM: (stock.data ?? []).reduce((s, x) => s + Math.max(0, x.byUnit[id]), 0),
         gstOut: out.reduce((s, i) => s + i.cgst + i.sgst + i.igst, 0),
         gstIn: buys.reduce((s, p) => s + p.cgst + p.sgst + p.igst, 0),

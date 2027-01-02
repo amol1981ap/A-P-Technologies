@@ -2,11 +2,11 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, type Tone } from '@/components/ui';
+import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, Segmented, type Tone } from '@/components/ui';
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { addDaysIso, formatDate, formatInr, formatNum, isPriced, lineKg, lineTaxable, totals, waNumber } from '@/lib/calc';
+import { addDaysIso, formatDate, formatInr, formatNum, isPriced, lineKg, lineTaxable, totalsWithTransport, transportGstPercent, waNumber } from '@/lib/calc';
 import type { CompanySettings, QuoteItem } from '@/lib/database.types';
 import { BillFrom } from '@/components/bill-from';
 import { FOLLOWUP_DAYS, followUpMessage, followUpState } from '@/lib/followups';
@@ -104,7 +104,7 @@ function QuoteView({ bundle, products, company, companies }: { bundle: QuoteList
     return { ...i, metres: Number(e.metres) || 0, rate_per_kg: isOwner ? parse(e.rate) : i.rate_per_kg, gst_percent: isOwner ? parse(e.gst) : i.gst_percent };
   });
   const ready = lines.length > 0 && lines.every((l) => l.metres > 0 && isPriced(l));
-  const t = totals(ready ? lines : []);
+  const t = totalsWithTransport(ready ? lines : [], q.transport_charge);
 
   async function guarded(fn: () => Promise<void>) {
     setMsg('');
@@ -299,8 +299,18 @@ function QuoteView({ bundle, products, company, companies }: { bundle: QuoteList
         </Card>
       ) : null}
 
+      <TransportCard
+        value={q.transport_charge}
+        gstPercent={transportGstPercent(lines)}
+        editable={draft || q.status === 'sent'}
+        sent={q.status === 'sent'}
+        onSave={(v) => guarded(async () => void (await updateQuote.mutateAsync({ id: q.id, transport_charge: v })))}
+      />
+
       {ready ? (
         <Card style={{ gap: 8 }}>
+          {t.transport > 0 ? <Row2 label="Bars" value={formatInr(t.goods)} /> : null}
+          {t.transport > 0 ? <Row2 label="Transport to site" value={formatInr(t.transport)} /> : null}
           <Row2 label="Taxable value" value={formatInr(t.taxable)} />
           <Row2 label="GST" value={formatInr(t.gst)} />
           <Row2 label="Total" value={formatInr(t.total)} bold />
@@ -435,6 +445,52 @@ function OrderFromQuote({ bundle }: { bundle: QuoteListItem }) {
       <Field label="Due date" value={due} onChangeText={setDue} placeholder="2026-11-30" />
       <ErrorText>{msg}</ErrorText>
       <Button label="Create order" onPress={submit} busy={create.isPending} />
+    </Card>
+  );
+}
+
+/** Ex-works is the standard. When the customer wants delivery, the transport amount is added before GST. */
+function TransportCard({ value, gstPercent, editable, sent, onSave }: { value: number | null; gstPercent: number; editable: boolean; sent: boolean; onSave: (v: number | null) => void }) {
+  const [mode, setMode] = useState<'ex' | 'with'>(value != null && value > 0 ? 'with' : 'ex');
+  const [amount, setAmount] = useState(value != null && value > 0 ? String(value) : '');
+  const [err, setErr] = useState('');
+  const next = mode === 'ex' ? null : amount.trim() === '' ? NaN : Number(amount);
+  const changed = mode === 'ex' ? value != null && value > 0 : next !== value;
+  if (!editable) {
+    return (
+      <Card style={{ gap: 4 }}>
+        <Body weight="semibold">Transport</Body>
+        <Body muted size={13}>{value ? `With transport to site: ${formatInr(value)} before GST` : 'Ex-works. Transport not included.'}</Body>
+      </Card>
+    );
+  }
+  return (
+    <Card style={{ gap: Spacing.three }}>
+      <Segmented
+        label="Transport"
+        options={[{ value: 'ex', label: 'Ex-works (standard)' }, { value: 'with', label: 'With transport' }]}
+        value={mode}
+        onChange={(m) => { setMode(m); setErr(''); }}
+      />
+      {mode === 'with' ? (
+        <Field label="Transport charge ₹ (before GST)" value={amount} onChangeText={setAmount} keyboard="decimal-pad" placeholder="12000" hint={`GST ${gstPercent}%, same as the bars`} />
+      ) : (
+        <Body muted size={13}>The customer collects from the works. The quote says transport is not included.</Body>
+      )}
+      <ErrorText>{err}</ErrorText>
+      {changed ? (
+        <Button
+          label="Save transport"
+          variant="secondary"
+          size="small"
+          onPress={() => {
+            if (next != null && !(next > 0)) return setErr('Enter the transport amount.');
+            setErr('');
+            onSave(next);
+          }}
+        />
+      ) : null}
+      {sent ? <Body muted size={12}>This quote was already sent. After changing transport, share the quote again so the customer has the new total.</Body> : null}
     </Card>
   );
 }

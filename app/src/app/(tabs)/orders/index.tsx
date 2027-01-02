@@ -8,7 +8,7 @@ import { Body, Card, Chip, Empty, ErrorText, Header, Loading, Screen, type Tone 
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { formatDate, formatInr, formatNum, isPriced, totals } from '@/lib/calc';
+import { formatDate, formatInr, formatNum, isPriced, totalsWithTransport } from '@/lib/calc';
 import type { OrderStage } from '@/lib/database.types';
 import { DESPATCH_LABEL, STAGE_BAND, STAGE_LABEL, STAGES, useDespatches, useOrders, type DespatchBundle, type OrderBundle } from '@/lib/ops-queries';
 import { productName } from '@/lib/queries';
@@ -83,7 +83,7 @@ function OrderCard({ bundle: b }: { bundle: OrderBundle }) {
             <Body weight="semibold" size={16}>{b.party?.name ?? 'Customer'}</Body>
             <Body muted size={13}>{o.number}{o.company_id === 2 ? ' · Mangaon' : ' · Panvel'}{o.po_number ? ` · PO ${o.po_number}` : ''}</Body>
           </View>
-          {priced ? <Body weight="semibold">{formatInr(totals(b.items).total).replace(/\.00$/, '')}</Body> : null}
+          {priced ? <Body weight="semibold">{formatInr(totalsWithTransport(b.items, o.transport_charge).total).replace(/\.00$/, '')}</Body> : null}
         </View>
         <Body muted size={13}>
           {formatNum(ordered)} m ordered{sent > 0 ? ` · ${formatNum(sent)} m sent` : ''}{o.due_date ? ` · due ${formatDate(o.due_date)}` : ''}

@@ -202,6 +202,8 @@ export type Quote = {
   sent_at: string | null;
   followups_done: number;
   closed_reason: string | null;
+  /** Transport to site before GST. Null: ex-works, the customer collects. */
+  transport_charge: number | null;
   company_id: CompanyId;
   /** Set on a revised copy: the first quote it was revised from. */
   revision_of: string | null;
@@ -231,6 +233,8 @@ export type Order = {
   stage: OrderStage;
   due_date: string | null;
   notes: string | null;
+  /** Transport to site before GST, from the quote. Billed on the first invoice. */
+  transport_charge: number | null;
   company_id: CompanyId;
   created_by: string | null;
   created_at: string;

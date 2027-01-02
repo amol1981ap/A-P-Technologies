@@ -3,7 +3,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
-import { formatDate, formatInr, formatNum, lineGst, lineKg, lineTaxable, steelKgPerM, totals } from './calc';
+import { formatDate, formatInr, formatNum, lineGst, lineKg, lineTaxable, steelKgPerM, totalsWithTransport, transportGstPercent } from './calc';
 import type { CompanySettings, Party, Quote } from './database.types';
 
 export type PdfItem = { name: string; diameter_mm: number; metres: number; kg_per_m: number; rate_per_kg: number; gst_percent: number };
@@ -14,7 +14,7 @@ const nl = (s: string | null | undefined) => esc(s).replace(/\n/g, '<br>');
 
 export function quoteHtml(args: { company: CompanySettings; party: Party | null; quote: Quote; items: PdfItem[] }) {
   const { company: c, party: p, quote: q, items } = args;
-  const t = totals(items);
+  const t = totalsWithTransport(items, q.transport_charge);
 
   const rows = items
     .map(
@@ -23,7 +23,11 @@ export function quoteHtml(args: { company: CompanySettings; party: Party | null;
         <td class="r">${formatNum(i.metres, 2)}</td><td class="r">${formatNum(lineKg(i), 1)}</td><td class="r">${formatInr(i.rate_per_kg)}</td>
         <td class="r">${formatInr(lineTaxable(i))}</td><td class="r">${i.gst_percent}%</td><td class="r">${formatInr(lineTaxable(i) + lineGst(i))}</td></tr>`,
     )
-    .join('');
+    .join('') +
+    (t.transport > 0
+      ? `<tr><td>${items.length + 1}</td><td>Transport to site (SAC 9965)</td><td></td><td></td><td></td>
+        <td class="r">${formatInr(t.transport)}</td><td class="r">${transportGstPercent(items)}%</td><td class="r">${formatInr(t.transport + (t.transport * transportGstPercent(items)) / 100)}</td></tr>`
+      : '');
 
   const compare = items
     .map((i) => {
@@ -70,6 +74,7 @@ export function quoteHtml(args: { company: CompanySettings; party: Party | null;
     <tr><td>GST</td><td class="r">${formatInr(t.gst)}</td></tr>
     <tr class="tot"><td>Total</td><td class="r">${formatInr(t.total)}</td></tr>
   </table>
+  <div class="note">${t.transport > 0 ? 'Price includes transport to site. GST on transport is at the same rate as the bars.' : 'Price is ex-works. Transport is not included; the buyer arranges collection, unless agreed otherwise.'}</div>
 
   <h2>GFRP and steel: weight for the same bar length</h2>
   <table><thead><tr><th>Diameter</th><th class="r">Length</th><th class="r">Steel (TMT)</th><th class="r">GFRP</th><th class="r">Difference</th></tr></thead>

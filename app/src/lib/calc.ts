@@ -30,6 +30,25 @@ export function totals(lines: PricedLine[]) {
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** SAC for goods transport, used on the invoice line for transport charges. */
+export const TRANSPORT_SAC = '9965';
+
+/** Transport billed with the goods is taxed at the goods' GST rate (the highest, if lines differ). */
+export function transportGstPercent(lines: PricedLine[]) {
+  const rates = lines.map((l) => l.gst_percent).filter((g): g is number => g != null);
+  return rates.length ? Math.max(...rates) : 18;
+}
+
+/** Goods plus transport (before GST), then GST on both. Transport null or 0 means ex-works. */
+export function totalsWithTransport(lines: PricedLine[], transport: number | null | undefined) {
+  const t = totals(lines);
+  const freight = round2(transport ?? 0);
+  const freightGst = round2((freight * transportGstPercent(lines)) / 100);
+  const taxable = round2(t.taxable + freight);
+  const gst = round2(t.gst + freightGst);
+  return { goods: t.taxable, transport: freight, taxable, gst, total: round2(taxable + gst) };
+}
+
 export function isPriced(l: PricedLine) {
   return l.rate_per_kg != null && l.kg_per_m != null && l.gst_percent != null;
 }

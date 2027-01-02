@@ -11,7 +11,7 @@ import { GrowthView } from '@/components/growth-view';
 import { Body, Card, Chip, Empty, ErrorText, Header, Loading, Screen, Segmented, type Tone } from '@/components/ui';
 import { FontFamily, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { daysSince, formatInr, totals } from '@/lib/calc';
+import { daysSince, formatInr, totalsWithTransport } from '@/lib/calc';
 import type { Lead, LeadScore } from '@/lib/database.types';
 import { followUpState } from '@/lib/followups';
 import { LEAD_SOURCE_LABEL, QUOTE_STATUS_LABEL, useLeads, useQuotes, type QuoteListItem } from '@/lib/sales-queries';
@@ -206,7 +206,7 @@ function QuoteCard({ item }: { item: QuoteListItem }) {
         {priced ? (
           <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
             <Body muted size={12}>Total with GST</Body>
-            <Text style={{ fontFamily: FontFamily.sansSemiBold, fontSize: 14, color: c.text, borderRadius: Radius.pill }}>{formatInr(totals(items).total)}</Text>
+            <Text style={{ fontFamily: FontFamily.sansSemiBold, fontSize: 14, color: c.text, borderRadius: Radius.pill }}>{formatInr(totalsWithTransport(items, q.transport_charge).total)}</Text>
           </View>
         ) : null}
       </Card>

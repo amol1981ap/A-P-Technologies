@@ -6,7 +6,7 @@ import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading,
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { formatDate, formatInr, formatNum, isPriced, totals } from '@/lib/calc';
+import { formatDate, formatInr, formatNum, isPriced, totalsWithTransport } from '@/lib/calc';
 import type { OrderStage } from '@/lib/database.types';
 import {
   DESPATCH_LABEL,
@@ -55,6 +55,7 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
   const [marginSince] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
   const production = useProductionEntries(marginSince);
   const [msg, setMsg] = useState('');
+  const money = totalsWithTransport(b.items, o.transport_charge);
   const [releasing, setReleasing] = useState(false);
 
   const pName = (pid: string) => {
@@ -121,9 +122,11 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
 
       {showMoney ? (
         <Card style={{ gap: 6 }}>
-          <Row label="Taxable value" value={formatInr(totals(b.items).taxable)} />
-          <Row label="GST" value={formatInr(totals(b.items).gst)} />
-          <Row label="Total" value={formatInr(totals(b.items).total)} bold />
+          {o.transport_charge ? <Row label="Bars" value={formatInr(money.goods)} /> : null}
+          <Row label={o.transport_charge ? 'Transport to site' : 'Transport'} value={o.transport_charge ? formatInr(money.transport) : 'Ex-works (not included)'} />
+          <Row label="Taxable value" value={formatInr(money.taxable)} />
+          <Row label="GST" value={formatInr(money.gst)} />
+          <Row label="Total" value={formatInr(money.total)} bold />
         </Card>
       ) : null}
 
@@ -131,7 +134,7 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
         <BillFrom
           companies={companies.data}
           value={o.company_id}
-          total={priced ? totals(b.items).total : 0}
+          total={priced ? money.total : 0}
           editable={isOwner && o.stage !== 'cancelled'}
           onChange={async (id) => {
             setMsg('');
