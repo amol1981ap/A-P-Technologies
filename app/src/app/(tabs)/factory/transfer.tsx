@@ -6,14 +6,19 @@ import { UNIT_NAME } from '@/components/unit-picker';
 import { Body, Button, Card, Chip, ChipPicker, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDate, formatInr, formatNum } from '@/lib/calc';
+import { formatDate, formatInr, formatNum, round2 } from '@/lib/calc';
 import type { CompanyId } from '@/lib/database.types';
 import { computeInvoice } from '@/lib/gst';
 import { useCreateTransfer, useTransfers, type TransferLine } from '@/lib/money-queries';
-import { useFinishedStock } from '@/lib/ops-queries';
+import { costPerMetre } from '@/lib/costing';
+import { useFinishedStock, useProductionEntries, useRawStock } from '@/lib/ops-queries';
+import { useMaterialCost } from '@/lib/purchasing-queries';
 import { billingCompany, blankToNull, productName, useCompanies, useProducts } from '@/lib/queries';
 
 type Draft = { productId: string; metres: string; rate: string; gst: string };
+
+/** Your rule: the transfer price is the making cost plus 5%. */
+const TRANSFER_MARKUP = 0.05;
 
 /** Owner only: move bars between Khanav (A P Technovation) and Mangaon (A P Technologies), with its GST invoice. */
 export default function TransferScreen() {
@@ -22,6 +27,10 @@ export default function TransferScreen() {
   const products = useProducts(true);
   const stock = useFinishedStock();
   const history = useTransfers();
+  const materialCost = useMaterialCost();
+  const raw = useRawStock();
+  const [since] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
+  const production = useProductionEntries(since);
   const create = useCreateTransfer();
   const [dir, setDir] = useState<'12' | '21'>('12');
   const [pick, setPick] = useState<string | null>(null);
@@ -36,6 +45,17 @@ export default function TransferScreen() {
   const from = billingCompany(companies.data, fromId)!;
   const to = billingCompany(companies.data, toId)!;
   const byId = new Map(products.data.map((p) => [p.id, p]));
+  // Making cost per kg: resin and roving at average purchase price over the last 90 days of runs, plus the other cost per metre.
+  const matRate = (name: string) => {
+    const id = raw.data?.find((r) => r.name === name)?.id;
+    return id ? (materialCost.data?.get(id) ?? null) : null;
+  };
+  const perMetre = costPerMetre({ entries: production.data ?? [], resinRate: matRate('Resin'), rovingRate: matRate('Glass fibre roving'), overheadPerM: companies.data.find((x) => x.id === 1)?.overhead_per_m ?? 0 });
+  const costPerKg = (pid: string) => {
+    const m = perMetre.get(pid);
+    const kg = byId.get(pid)?.kg_per_m;
+    return m != null && kg ? round2(m / kg) : null;
+  };
   const have = (pid: string) => stock.data.find((s) => s.product.id === pid)?.byUnit[fromId] ?? 0;
 
   const parsed: TransferLine[] = lines.map((l) => ({ product: byId.get(l.productId)!, metres: Number(l.metres), rate_per_kg: Number(l.rate), gst_percent: Number(l.gst) }));
@@ -48,7 +68,8 @@ export default function TransferScreen() {
     setPick(null);
     if (lines.some((l) => l.productId === pid)) return;
     const p = byId.get(pid);
-    setLines((ls) => [...ls, { productId: pid, metres: '', rate: p?.rate_per_kg != null ? String(p.rate_per_kg) : '', gst: String(p?.gst_percent ?? 18) }]);
+    const cost = costPerKg(pid);
+    setLines((ls) => [...ls, { productId: pid, metres: '', rate: cost != null ? String(round2(cost * (1 + TRANSFER_MARKUP))) : '', gst: String(p?.gst_percent ?? 18) }]);
   }
   const set = (i: number, k: keyof Draft) => (v: string) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, [k]: v } : l)));
 
@@ -97,7 +118,7 @@ export default function TransferScreen() {
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}><Field label="Metres" value={l.metres} onChangeText={set(i, 'metres')} keyboard="decimal-pad" hint={`${formatNum(have(p.id))} m at ${UNIT_NAME[fromId]}`} /></View>
-              <View style={{ flex: 1 }}><Field label="Rate ₹/kg" value={l.rate} onChangeText={set(i, 'rate')} keyboard="decimal-pad" hint="Transfer price" /></View>
+              <View style={{ flex: 1 }}><Field label="Rate ₹/kg" value={l.rate} onChangeText={set(i, 'rate')} keyboard="decimal-pad" hint={costPerKg(p.id) != null ? `Cost ${formatInr(costPerKg(p.id)!)} + 5%` : 'No cost yet: enter it'} /></View>
               <View style={{ width: 80 }}><Field label="GST %" value={l.gst} onChangeText={set(i, 'gst')} keyboard="decimal-pad" /></View>
             </View>
           </Card>
@@ -115,7 +136,7 @@ export default function TransferScreen() {
               <Row2 label="Taxable value" value={formatInr(calc.taxable)} />
               <Row2 label="GST" value={formatInr(calc.cgst + calc.sgst + calc.igst)} />
               <Row2 label="Invoice total" value={formatInr(calc.total)} bold />
-              <Body muted size={12}>Use a fair price, close to what you would charge an outside buyer. Your CA can advise on the rate.</Body>
+              <Body muted size={12}>Transfer price is making cost plus 5%, as you set. Making cost is resin and roving at your average purchase price, plus your other cost per metre (More › Company details).</Body>
             </Card>
           ) : null}
           <ErrorText>{msg}</ErrorText>
