@@ -18,6 +18,8 @@ import {
   useAddItem,
   useDeleteItem,
   useQuote,
+  useReopenLead,
+  useReviseQuote,
   useUpdateItem,
   useUpdateLead,
   useUpdateQuote,
@@ -218,6 +220,7 @@ function QuoteView({ bundle, products, company, companies }: { bundle: QuoteList
         </View>
         {lead?.quantity_note ? <Body muted size={13}>Asked for: {lead.quantity_note}</Body> : null}
         {q.valid_until ? <Body muted size={13}>Valid until {formatDate(q.valid_until)}</Body> : null}
+        {q.revision_of ? <Body muted size={13}>Revision {q.revision} of {q.number.replace(/-R\d+$/, '')}. The earlier quote stays on record.</Body> : null}
       </Card>
 
       {draft && !ready ? (
@@ -365,15 +368,20 @@ function QuoteView({ bundle, products, company, companies }: { bundle: QuoteList
         </>
       ) : null}
 
-      {q.status === 'accepted' || q.status === 'rejected' ? (
+      {q.status === 'accepted' || q.status === 'rejected' || q.status === 'expired' ? (
         <>
           <Notice>
-            {q.status === 'accepted' ? 'Accepted by the customer.' : `Not taken${q.closed_reason ? `: ${q.closed_reason}` : ''}.`}
+            {q.status === 'accepted'
+              ? 'Accepted by the customer.'
+              : q.status === 'expired'
+                ? `${q.closed_reason ?? 'Expired'}.`
+                : `Not taken${q.closed_reason ? `: ${q.closed_reason}` : ''}.`}
           </Notice>
           {q.status === 'accepted' ? <OrderFromQuote bundle={bundle} /> : null}
           <Button label="Share quote PDF" variant="secondary" onPress={sharePdf} busy={busy} />
         </>
       ) : null}
+      {!draft ? <RevisePanel bundle={bundle} /> : null}
     </Screen>
   );
 }
@@ -427,6 +435,61 @@ function OrderFromQuote({ bundle }: { bundle: QuoteListItem }) {
       <Field label="Due date" value={due} onChangeText={setDue} placeholder="2026-11-30" />
       <ErrorText>{msg}</ErrorText>
       <Button label="Create order" onPress={submit} busy={create.isPending} />
+    </Card>
+  );
+}
+
+/** A correction after the quote went out, or after the deal closed: an editable copy, numbered Q-0042-R1. */
+function RevisePanel({ bundle }: { bundle: QuoteListItem }) {
+  const c = useTheme();
+  const { quote: q, lead } = bundle;
+  const revise = useReviseQuote();
+  const reopen = useReopenLead();
+  const orders = useOrders();
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState('');
+  const closedLead = lead?.status === 'won' || lead?.status === 'lost';
+  const hasOrder = (orders.data ?? []).some((o) => o.order.quote_id === q.id);
+
+  async function go(reopenLead: boolean) {
+    setMsg('');
+    try {
+      const id = await revise.mutateAsync(q.id);
+      if (reopenLead && lead && closedLead) await reopen.mutateAsync({ lead, hasQuotes: true });
+      router.replace({ pathname: '/leads/quote', params: { id } });
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  if (!open) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ textAlign: 'center', fontFamily: FontFamily.sansMedium, fontSize: 14, color: c.primaryText }}>Need a correction? Revise this quote</Text>
+      </Pressable>
+    );
+  }
+  const busy = revise.isPending || reopen.isPending;
+  return (
+    <Card style={{ gap: Spacing.three }}>
+      <Body weight="semibold" size={16}>Revise quote</Body>
+      <Body size={14}>
+        This makes an editable copy with the same items and rates, numbered {q.number.replace(/-R\d+$/, '')}-R{q.revision + 1} or next. {q.number} stays exactly as it was sent.
+      </Body>
+      {hasOrder ? <Notice>{q.number} already has an order. If the customer accepts the revision, change or cancel that order so it is not supplied twice.</Notice> : null}
+      {closedLead ? (
+        <>
+          <Notice>This lead is marked {lead!.status === 'won' ? 'won' : 'lost'}. Reopen it so it shows in your active leads with a follow-up today.</Notice>
+          <Button label="Revise and reopen lead" onPress={() => go(true)} busy={busy} />
+          <Button label={`Revise only, keep lead ${lead!.status}`} variant="secondary" onPress={() => go(false)} disabled={busy} />
+        </>
+      ) : (
+        <Button label="Make revised quote" onPress={() => go(false)} busy={busy} />
+      )}
+      <ErrorText>{msg}</ErrorText>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{ minHeight: 40, justifyContent: 'center' }}>
+        <Text style={{ textAlign: 'center', fontFamily: FontFamily.sansMedium, fontSize: 14, color: c.textSecondary }}>Cancel</Text>
+      </Pressable>
     </Card>
   );
 }

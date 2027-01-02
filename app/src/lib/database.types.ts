@@ -201,6 +201,9 @@ export type Quote = {
   followups_done: number;
   closed_reason: string | null;
   company_id: CompanyId;
+  /** Set on a revised copy: the first quote it was revised from. */
+  revision_of: string | null;
+  revision: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -1350,6 +1353,7 @@ export type Database = {
       hiring_offer_status: { Args: { p_app: string; p_status: 'sent' | 'accepted' | 'declined'; p_reason?: string | null }; Returns: HiringOffer };
       hiring_complete_hire: { Args: { p_app: string; p_user: string; p_start: string; p_path?: string | null }; Returns: { tasks: number; path: string | null } };
       hiring_can_l2: { Args: Record<string, never>; Returns: boolean };
+      revise_quote: { Args: { p_quote: string }; Returns: string };
       incentive_sheet: { Args: { p_month: string }; Returns: IncentiveSheet };
       hiring_insights: { Args: { p_position?: string | null; p_days?: number | null }; Returns: HiringInsights };
     };

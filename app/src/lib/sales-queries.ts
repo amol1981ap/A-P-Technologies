@@ -185,6 +185,32 @@ export function useCreateQuoteFromLead() {
   });
 }
 
+/** Makes an editable copy of a sent or closed quote (Q-0042-R1). The original stays as it was. */
+export function useReviseQuote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (quoteId: string) => unwrap(await supabase.rpc('revise_quote', { p_quote: quoteId })) as string,
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+/** Brings a won or lost lead back into the active list, with a follow-up today. */
+export function useReopenLead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ lead, hasQuotes }: { lead: Lead; hasQuotes: boolean }) =>
+      unwrap(
+        await supabase
+          .from('leads')
+          .update({ status: hasQuotes ? 'quoted' : 'contacted', lost_reason: null, next_follow_up: addDaysIso(0), next_step: hasQuotes ? 'Send the revised quote' : 'Call back' })
+          .eq('id', lead.id)
+          .select()
+          .single(),
+      ),
+    onSuccess: () => invalidate(qc),
+  });
+}
+
 export function useUpdateQuote() {
   const qc = useQueryClient();
   return useMutation({

@@ -21,6 +21,7 @@ import {
   useLead,
   useQuotes,
   useLeads,
+  useReopenLead,
   useSaveLead,
   useWhatsAppMessages,
 } from '@/lib/sales-queries';
@@ -94,6 +95,7 @@ function LeadForm({ existing, shared }: { existing: Lead | null; shared: string 
   }, [allLeads.data, existing, phone]);
 
   const closed = existing?.status === 'won' || existing?.status === 'lost';
+  const reopen = useReopenLead();
   const myQuotes = (quotes.data ?? []).filter((q) => q.quote.lead_id === existing?.id);
 
   async function submit() {
@@ -134,6 +136,16 @@ function LeadForm({ existing, shared }: { existing: Lead | null; shared: string 
     try {
       const q = await createQuote.mutateAsync({ lead: existing, terms: company.data?.quote_terms ?? null });
       router.push({ pathname: '/leads/quote', params: { id: q.id } });
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  async function guardedReopen() {
+    if (!existing) return;
+    setMsg('');
+    try {
+      await reopen.mutateAsync({ lead: existing, hasQuotes: myQuotes.length > 0 });
     } catch (e) {
       setMsg((e as Error).message);
     }
@@ -180,6 +192,9 @@ function LeadForm({ existing, shared }: { existing: Lead | null; shared: string 
               <Button label="Move stage" variant="secondary" size="small" onPress={() => setMoving(true)} />
             </View>
           </View>
+          {closed ? (
+            <Button label="Reopen lead" variant="secondary" size="small" onPress={() => guardedReopen()} busy={reopen.isPending} />
+          ) : null}
           {!closed && myQuotes.length === 0 ? <Button label="Create quote" onPress={startQuote} busy={createQuote.isPending} /> : null}
         </Card>
       ) : null}
