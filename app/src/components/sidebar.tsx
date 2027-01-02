@@ -11,6 +11,9 @@ import { useHiringAccess } from '@/lib/hiring/queries';
 import { recoveryList } from '@/lib/ledger';
 import { useInvoices } from '@/lib/money-queries';
 import { useLeads } from '@/lib/sales-queries';
+import { useBusiness, type BusinessView } from '@/lib/business';
+import type { CompanyId } from '@/lib/database.types';
+import { useCompanies } from '@/lib/queries';
 
 /** Left-hand menu on a computer: every section and page, always in view. */
 export function Sidebar() {
@@ -32,7 +35,7 @@ export function Sidebar() {
     <View style={[styles.side, { backgroundColor: c.card, borderRightColor: c.line }]}>
       <View style={styles.brandBox}>
         <Text style={[styles.brand, { color: c.text }]}>Control Centre</Text>
-        <Text style={[styles.sub, { color: c.textSecondary }]}>A P Technovation</Text>
+        <BusinessPills />
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: Spacing.two, paddingBottom: Spacing.three, gap: Spacing.one }}>
         {groups.map((g) => (
@@ -75,6 +78,39 @@ export function Sidebar() {
   );
 }
 
+/** Which business the pages show. Remembered between visits. */
+function BusinessPills() {
+  const c = useTheme();
+  const { view, setView } = useBusiness();
+  const companies = useCompanies().data ?? [];
+  const name = (id: CompanyId) => companies.find((x) => x.id === id)?.name ?? '';
+  if (companies.length < 2) return <Text style={[styles.sub, { color: c.textSecondary }]}>{companies[0]?.name ?? 'A P Technovation'}</Text>;
+  const opts: { v: BusinessView; label: string }[] = [
+    { v: 'all', label: 'Both' },
+    ...companies.map((x) => ({ v: x.id as CompanyId, label: x.short_name || (x.id === 1 ? 'Panvel' : 'Mangaon') })),
+  ];
+  return (
+    <View style={{ gap: 6, marginTop: 6 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Business" style={[styles.pills, { backgroundColor: c.neutralSoft }]}>
+        {opts.map((o) => {
+          const on = view === o.v;
+          return (
+            <Pressable
+              key={String(o.v)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={() => setView(o.v)}
+              style={[styles.pill, { backgroundColor: on ? c.primary : 'transparent' }]}>
+              <Text style={{ fontFamily: on ? FontFamily.sansSemiBold : FontFamily.sans, fontSize: 12, color: on ? c.onPrimary : c.text }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text numberOfLines={2} style={[styles.sub, { color: c.textSecondary }]}>{view === 'all' ? 'Both businesses together' : name(view)}</Text>
+    </View>
+  );
+}
+
 function Badge({ n, urgent }: { n: number; urgent?: boolean }) {
   const c = useTheme();
   if (!n) return null;
@@ -107,5 +143,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, fontSize: 14 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: FontFamily.sansSemiBold, fontSize: 12 },
+  pills: { flexDirection: 'row', borderRadius: Radius.pill, padding: 3, gap: 2 },
+  pill: { flex: 1, minHeight: 30, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
 });

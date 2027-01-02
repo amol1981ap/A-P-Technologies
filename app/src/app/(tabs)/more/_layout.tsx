@@ -18,6 +18,7 @@ export default function MoreLayout() {
         contentStyle: { backgroundColor: c.background },
       }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="business" options={{ title: 'Businesses' }} />
       <Stack.Screen name="products" options={{ title: 'Products & rates' }} />
       <Stack.Screen name="parties" options={{ title: 'Parties' }} />
       <Stack.Screen name="party" options={{ title: 'Party' }} />

@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 
 import { BigNumber, Body, Button, Card, Chip, Empty, ErrorText, Header, Label, Loading, Meter, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -13,13 +15,16 @@ const money = (n: number) => formatInr(n).replace(/\.00$/, '');
 export default function MoneyHome() {
   const invoices = useInvoices();
   const todo = useUninvoiced();
-  const rows = invoices.data ?? [];
+  const { shows } = useBusiness();
+  const rows = (invoices.data ?? []).filter((r) => shows(r.invoice.company_id));
+  const todoRows = (todo.data ?? []).filter((u) => shows(u.despatch.company_id));
   const a = ageing(rows);
   const collect = recoveryList(rows, salesDay());
 
   return (
     <Screen>
       <Header eyebrow="Receivables" title="Money" />
+      <BusinessSwitch />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Card style={{ flexGrow: 1, flexBasis: 150, gap: 4 }}>
@@ -36,11 +41,11 @@ export default function MoneyHome() {
       {invoices.isLoading ? <Loading /> : null}
       <ErrorText>{invoices.error?.message}</ErrorText>
 
-      {(todo.data ?? []).length > 0 ? (
+      {todoRows.length > 0 ? (
         <>
-          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>To invoice · {todo.data!.length}</Label>
+          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>To invoice · {todoRows.length}</Label>
           <Card style={{ paddingVertical: Spacing.one }}>
-            {todo.data!.map((u, i) => (
+            {todoRows.map((u, i) => (
               <Row key={u.despatch.id} first={i === 0}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Body weight="semibold">{u.party.name}</Body>

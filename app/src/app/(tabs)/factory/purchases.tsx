@@ -3,6 +3,8 @@ import type { CompanyId } from '@/lib/database.types';
 import { UNIT_NAME, UnitPicker } from '@/components/unit-picker';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 
 import { Body, Button, Card, Chip, ChipPicker, Empty, ErrorText, Field, Label, Loading, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,10 +14,13 @@ import { blankToNull, useParties } from '@/lib/queries';
 import { useRawStock } from '@/lib/ops-queries';
 
 export default function PurchasesScreen() {
-  const { data, isLoading, error } = usePurchaseOrders();
+  const { data: all, isLoading, error } = usePurchaseOrders();
+  const { shows } = useBusiness();
+  const data = all?.filter((r) => shows(r.po.company_id));
   const [adding, setAdding] = useState(false);
   return (
     <Screen nested>
+      <BusinessSwitch />
       {isLoading ? <Loading /> : null}
       <ErrorText>{error?.message}</ErrorText>
       {data && data.length === 0 && !adding ? <Empty title="No purchase orders yet" detail="Order resin, roving, hardener or sand from a supplier." /> : null}
@@ -43,7 +48,8 @@ function NewPo({ onDone }: { onDone: () => void }) {
   const raw = useRawStock();
   const create = useCreatePurchaseOrder();
   const [supplier, setSupplier] = useState<string | null>(null);
-  const [works, setWorks] = useState<CompanyId>(1);
+  const { view } = useBusiness();
+  const [works, setWorks] = useState<CompanyId>(view === 'all' ? 1 : view);
   const [lines, setLines] = useState<Line[]>([{ material_id: null, qty: '', rate: '', gst: '18' }]);
   const [expected, setExpected] = useState(addDaysIso(7));
   const [notes, setNotes] = useState('');

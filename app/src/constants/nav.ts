@@ -27,6 +27,7 @@ export const NAV: NavGroup[] = [
     label: 'Overview',
     items: [
       { label: 'Today', path: '/', roles: ALL },
+      { label: 'Businesses', path: '/more/business', roles: OWNER },
       { label: 'Business Brain', path: '/more/brain', roles: ALL },
     ],
   },

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Label, Loading, Notice, Screen } from '@/components/ui';
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, formatInr, formatNum } from '@/lib/calc';
 import { gstCsv, gstTotals, purchaseTotals } from '@/lib/ledger';
 import { transferAsPurchase, useGstMonth } from '@/lib/money-queries';
 import type { Party } from '@/lib/database.types';
-import { billingCompany, companyLabel, useCompanies } from '@/lib/queries';
+import { billingCompany, useCompanies } from '@/lib/queries';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 import { shareCsv } from '@/lib/quote-pdf';
 
 const money = (n: number) => formatInr(n);
@@ -17,8 +19,9 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 export default function GstScreen() {
   const c = useTheme();
   const companies = useCompanies();
-  const [which, setWhich] = useState<'1' | '2'>('1');
-  const company = billingCompany(companies.data, Number(which) as 1 | 2);
+  const { view } = useBusiness();
+  // A GST return is per GSTIN: with "Both" chosen elsewhere, this sheet starts on Panvel.
+  const company = billingCompany(companies.data, view === 'all' ? 1 : view);
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
   const label = cursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -65,14 +68,7 @@ export default function GstScreen() {
         </Pressable>
       </View>
 
-      {(companies.data?.length ?? 0) > 1 ? (
-        <Segmented
-          label="GST registration"
-          options={(companies.data ?? []).map((x) => ({ value: String(x.id) as '1' | '2', label: x.short_name || companyLabel(x) }))}
-          value={which}
-          onChange={setWhich}
-        />
-      ) : null}
+      <BusinessSwitch single label="GST registration" />
       {company ? <Body muted size={13}>{company.name} · GSTIN {company.gstin ?? 'missing'}. File this return separately.</Body> : null}
 
       {isLoading ? <Loading /> : null}

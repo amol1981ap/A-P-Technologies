@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 
 import { FunnelView } from '@/components/funnel-view';
 import { LeadBoard } from '@/components/lead-board';
@@ -143,14 +145,16 @@ function LeadCard({ lead: l }: { lead: Lead }) {
 
 function QuoteList() {
   const { data, isLoading, error } = useQuotes();
+  const { shows } = useBusiness();
   const [filter, setFilter] = useState<'open' | 'closed'>('open');
   const shown = useMemo(() => {
-    const all = data ?? [];
+    const all = (data ?? []).filter((q) => shows(q.quote.company_id));
     return all.filter((q) => (filter === 'open' ? q.quote.status === 'draft' || q.quote.status === 'sent' : q.quote.status !== 'draft' && q.quote.status !== 'sent'));
-  }, [data, filter]);
+  }, [data, filter, shows]);
 
   return (
     <>
+      <BusinessSwitch />
       <Segmented
         options={[
           { value: 'open', label: 'Open' },

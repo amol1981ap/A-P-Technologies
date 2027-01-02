@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 
 import { Body, Card, Chip, Empty, ErrorText, Header, Loading, Screen, type Tone } from '@/components/ui';
 import { FontFamily, Spacing } from '@/constants/theme';
@@ -16,6 +18,7 @@ export default function OrdersHome() {
   return (
     <Screen>
       <Header eyebrow={role === 'despatch' ? 'Your work' : 'Sales to delivery'} title={role === 'despatch' ? 'Despatches' : 'Orders'} />
+      {role !== 'despatch' ? <BusinessSwitch /> : null}
       {role === 'despatch' ? <MyDespatches /> : <OrderList />}
     </Screen>
   );
@@ -24,8 +27,9 @@ export default function OrdersHome() {
 function OrderList() {
   const c = useTheme();
   const { data, isLoading, error } = useOrders();
+  const { shows } = useBusiness();
   const [stage, setStage] = useState<OrderStage | null>(null);
-  const live = useMemo(() => (data ?? []).filter((o) => o.order.stage !== 'cancelled'), [data]);
+  const live = useMemo(() => (data ?? []).filter((o) => o.order.stage !== 'cancelled' && shows(o.order.company_id)), [data, shows]);
   const shown = stage ? live.filter((o) => o.order.stage === stage) : live.filter((o) => o.order.stage !== 'delivered');
 
   return (

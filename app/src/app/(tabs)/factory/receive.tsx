@@ -7,10 +7,12 @@ import { useRawStock, useReceiveStock } from '@/lib/ops-queries';
 import { blankToNull } from '@/lib/queries';
 import type { CompanyId } from '@/lib/database.types';
 import { UnitPicker } from '@/components/unit-picker';
+import { useBusiness } from '@/lib/business';
 
 export default function ReceiveScreen() {
   const raw = useRawStock();
-  const [works, setWorks] = useState<CompanyId>(1);
+  const { view } = useBusiness();
+  const [works, setWorks] = useState<CompanyId>(view === 'all' ? 1 : view);
   const save = useReceiveStock();
   const [material, setMaterial] = useState<string | null>(null);
   const [qty, setQty] = useState('');

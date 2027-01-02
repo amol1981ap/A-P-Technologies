@@ -14,6 +14,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { BusinessProvider } from '@/lib/business';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -73,9 +74,11 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ThemeProvider value={navTheme}>
-          <RootNavigator />
-        </ThemeProvider>
+        <BusinessProvider>
+          <ThemeProvider value={navTheme}>
+            <RootNavigator />
+          </ThemeProvider>
+        </BusinessProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

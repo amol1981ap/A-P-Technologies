@@ -6,6 +6,7 @@ import { Body, Button, Card, ChipPicker, ErrorText, Field, Loading, Notice, Scre
 import { Spacing } from '@/constants/theme';
 import type { CompanyId, ProductionEntry } from '@/lib/database.types';
 import { UNIT_NAME, UnitPicker } from '@/components/unit-picker';
+import { useBusiness } from '@/lib/business';
 import { useFinishedStock, useProductionEntries, useSaveProduction } from '@/lib/ops-queries';
 import { blankToNull, productName } from '@/lib/queries';
 
@@ -17,7 +18,8 @@ export default function ProductionScreen() {
   const stock = useFinishedStock();
   const entries = useProductionEntries(today());
   const [productId, setProductId] = useState<string | null>(null);
-  const [unit, setUnit] = useState<CompanyId>(1);
+  const { view } = useBusiness();
+  const [unit, setUnit] = useState<CompanyId>(view === 'all' ? 1 : view);
   if (!stock.data || !entries.data) return <Loading />;
   const products = stock.data.map((s) => s.product);
   const existing = entries.data.find((e) => e.product_id === productId && e.entry_date === today() && e.company_id === unit) ?? null;

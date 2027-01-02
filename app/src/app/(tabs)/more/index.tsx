@@ -61,6 +61,7 @@ export default function MoreScreen() {
         {canSeeParties ? (
           <LinkRow title="Parties" detail="Customers, consultants, suppliers, transporters" onPress={() => router.push('/more/parties')} />
         ) : null}
+        {isOwner ? <LinkRow title="Businesses" detail="Each GSTIN’s sales, money to collect, stock and GST" onPress={() => router.push('/more/business')} /> : null}
         <LinkRow title="Company details" detail="Name, GSTIN, address, bank" onPress={() => router.push('/more/company')} />
         {isOwner ? <LinkRow title="Team" detail="Add people and set what they can see" onPress={() => router.push('/more/team')} /> : null}
       </Card>

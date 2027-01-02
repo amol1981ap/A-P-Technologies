@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 
-import { BigNumber, Body, Button, Card, Chip, ErrorText, Header, Label, Loading, Meter, Row, Screen, Segmented } from '@/components/ui';
-import type { CompanyId } from '@/lib/database.types';
+import { BigNumber, Body, Button, Card, Chip, ErrorText, Header, Label, Loading, Meter, Row, Screen } from '@/components/ui';
+import { BusinessSwitch } from '@/components/business-switch';
+import { useBusiness } from '@/lib/business';
 import { UNIT_NAME } from '@/components/unit-picker';
 import { Spacing } from '@/constants/theme';
 import { formatNum, addDaysIso } from '@/lib/calc';
@@ -17,8 +17,8 @@ const monthStart = () => `${new Date().toISOString().slice(0, 7)}-01`;
 
 export default function FactoryHome() {
   const { isOwner } = useAuth();
-  const [view, setView] = useState<'all' | '1' | '2'>('all');
-  const unit = view === 'all' ? undefined : (Number(view) as CompanyId);
+  const { view } = useBusiness();
+  const unit = view === 'all' ? undefined : view;
   const twoUnits = (useCompanies().data?.length ?? 1) > 1;
   const stock = useFinishedStock();
   const raw = useRawStock(unit);
@@ -41,14 +41,8 @@ export default function FactoryHome() {
     <Screen>
       <Header eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} title="Factory" />
 
-      {twoUnits ? (
-        <Segmented
-          label="Works"
-          options={[{ value: 'all', label: 'Both' }, { value: '1', label: UNIT_NAME[1] }, { value: '2', label: UNIT_NAME[2] }]}
-          value={view}
-          onChange={setView}
-        />
-      ) : null}
+      <BusinessSwitch label="Works" names={UNIT_NAME} />
+      {twoUnits && unit ? <Body muted size={13}>Showing {UNIT_NAME[unit]} works only.</Body> : null}
 
       <View style={styles.grid}>
         <Card style={styles.stat}>
