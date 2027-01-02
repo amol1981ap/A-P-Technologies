@@ -9,7 +9,7 @@ import { useBusiness } from '@/lib/business';
 import { Body, Button, Card, Chip, ChipPicker, Empty, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { addDaysIso, formatDate, formatInr, formatNum } from '@/lib/calc';
-import { PO_STATUS_LABEL, poSubtotal, useCreatePurchaseOrder, usePurchaseOrders } from '@/lib/purchasing-queries';
+import { PO_STATUS_LABEL, poSubtotal, useBarKgThisMonth, useCreatePurchaseOrder, usePurchaseOrders } from '@/lib/purchasing-queries';
 import { blankToNull, productName, useCompanies, useParties, useProducts } from '@/lib/queries';
 import { useRawStock } from '@/lib/ops-queries';
 
@@ -58,6 +58,8 @@ function NewPo({ onDone }: { onDone: () => void }) {
   const barLimit = companies.data?.find((x) => x.id === works)?.bar_purchase_limit_kg ?? null;
   const canBuyBars = barLimit != null;
   const bars = canBuyBars && kind === 'bars';
+  const usedKg = useBarKgThisMonth(works).data ?? 0;
+  const leftKg = barLimit != null ? Math.max(0, barLimit - usedKg) : 0;
   const [expected, setExpected] = useState(addDaysIso(7));
   const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState('');
@@ -77,7 +79,7 @@ function NewPo({ onDone }: { onDone: () => void }) {
     setMsg('');
     if (!supplier) return setMsg('Choose the supplier.');
     if (valid.length === 0) return setMsg(bars ? 'Add at least one bar size with the kg.' : 'Add at least one material with a quantity.');
-    if (bars && barLimit != null && barKg > barLimit) return setMsg(`One order can buy at most ${formatNum(barLimit)} kg of bars from outside. This order has ${formatNum(barKg)} kg.`);
+    if (bars && barLimit != null && barKg > leftKg) return setMsg(`Bars from outside are limited to ${formatNum(barLimit)} kg a month. ${formatNum(usedKg)} kg is already ordered this month, so ${formatNum(leftKg)} kg is left.`);
     for (const l of valid) {
       if (l.rate.trim() === '' || !(Number(l.rate) >= 0)) return setMsg('Enter the rate for every line.');
       if (!(Number(l.gst) >= 0 && Number(l.gst) <= 28)) return setMsg('GST must be between 0 and 28.');
@@ -108,7 +110,7 @@ function NewPo({ onDone }: { onDone: () => void }) {
           <Segmented options={[{ value: 'material', label: 'Raw material' }, { value: 'bars', label: 'Finished bars' }]} value={kind} onChange={(v) => chooseKind(v as Kind)} />
         </View>
       ) : null}
-      {bars ? <Notice>Buy bars from outside only when Panvel has none to transfer. Up to {formatNum(barLimit!)} kg ({formatNum(barLimit! / 1000, 1)} tonnes) an order. The bars go into Mangaon stock when you receive them.</Notice> : null}
+      {bars ? <Notice>Buy bars from outside only when Panvel has none to transfer. Up to {formatNum(barLimit!)} kg ({formatNum(barLimit! / 1000, 1)} tonnes) a month. Already ordered this month: {formatNum(usedKg)} kg, so {formatNum(leftKg)} kg is left. The bars go into Mangaon stock when you receive them.</Notice> : null}
       <Body muted size={12}>{works === 2 ? 'Billed to A P Technologies (Mangaon GSTIN). Goods go into Mangaon stock.' : 'Billed to A P Technovation (Panvel GSTIN). Goods go into Khanav stock.'}</Body>
       {suppliers.data.length === 0 ? <Notice>Add your suppliers first in More › Parties › Suppliers.</Notice> : <ChipPicker label="Supplier" options={suppliers.data.map((s) => ({ value: s.id, label: s.name }))} value={supplier} onChange={setSupplier} />}
       {lines.map((l, i) => (
@@ -125,7 +127,7 @@ function NewPo({ onDone }: { onDone: () => void }) {
       <Button label="Add another item" size="small" variant="secondary" onPress={() => setLines((l) => [...l, { material_id: null, qty: '', rate: '', gst: '18' }])} />
       <Field label="Expected on" value={expected} onChangeText={setExpected} placeholder="2026-12-05" />
       <Field label="Notes" value={notes} onChangeText={setNotes} multiline />
-      {bars && barKg > 0 ? <Body muted size={13} style={barKg > barLimit! ? { color: '#B3261E' } : undefined}>{formatNum(barKg)} kg of {formatNum(barLimit!)} kg allowed</Body> : null}
+      {bars && barKg > 0 ? <Body muted size={13} style={barKg > leftKg ? { color: '#B3261E' } : undefined}>This order {formatNum(barKg)} kg · {formatNum(leftKg)} kg left this month</Body> : null}
       {subtotal > 0 ? <Body muted size={13}>{formatNum(valid.length)} item{valid.length === 1 ? '' : 's'} · {formatInr(subtotal)} before GST</Body> : null}
       <ErrorText>{msg}</ErrorText>
       <Button label="Place order" onPress={submit} busy={create.isPending} />

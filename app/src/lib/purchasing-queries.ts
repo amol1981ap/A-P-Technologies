@@ -48,6 +48,27 @@ export function usePurchaseOrder(id: string | undefined) {
   });
 }
 
+/** Kg of finished bars already on this month's purchase orders (cancelled ones left out). */
+export function useBarKgThisMonth(companyId: CompanyId) {
+  return useQuery({
+    queryKey: ['purchases', 'bar-kg', companyId],
+    queryFn: async () => {
+      const d = new Date();
+      const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+      const rows = unwrap(
+        await supabase
+          .from('purchase_order_items')
+          .select('qty, purchase_orders!inner(company_id, order_date, status)')
+          .not('product_id', 'is', null)
+          .eq('purchase_orders.company_id', companyId)
+          .gte('purchase_orders.order_date', from)
+          .neq('purchase_orders.status', 'cancelled'),
+      ) as unknown as { qty: number }[];
+      return round2(rows.reduce((t, r) => t + Number(r.qty), 0));
+    },
+  });
+}
+
 export function useCreatePurchaseOrder() {
   const qc = useQueryClient();
   return useMutation({
