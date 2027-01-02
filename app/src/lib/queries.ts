@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { AppRole, CompanySettings, Party, PartyType, Product, RebarShape, RebarSurface } from './database.types';
+import type { AppRole, CompanyId, CompanySettings, Party, PartyType, Product, RebarShape, RebarSurface } from './database.types';
 import { callFunction, supabase } from './supabase';
 
 function unwrap<R extends { data: unknown; error: { message: string } | null }>(res: R): NonNullable<R['data']> {
@@ -140,13 +140,40 @@ export function useCompany() {
   });
 }
 
-export function useSaveCompany() {
+export function useSaveCompany(id: CompanyId = 1) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (fields: Partial<Omit<CompanySettings, 'id' | 'updated_at'>>) =>
-      unwrap(await supabase.from('company_settings').update(fields).eq('id', 1).select().single()),
-    onSuccess: (data) => qc.setQueryData(['company'], data),
+      unwrap(await supabase.from('company_settings').update(fields).eq('id', id).select().single()),
+    onSuccess: (data) => {
+      if (id === 1) qc.setQueryData(['company'], data);
+      qc.invalidateQueries({ queryKey: ['companies'] });
+    },
   });
+}
+
+/** Both billing businesses: 1 = A P Technovation (Panvel), 2 = A P Technologies (Mangaon). */
+export function useCompanies() {
+  return useQuery({
+    queryKey: ['companies'],
+    queryFn: async () => unwrap(await supabase.from('company_settings').select('*').order('id')),
+  });
+}
+
+/** The business a document bills from, falling back to the main one. */
+export function billingCompany(all: CompanySettings[] | undefined, id: CompanyId | null | undefined): CompanySettings | undefined {
+  return all?.find((c) => c.id === (id ?? 1)) ?? all?.find((c) => c.id === 1);
+}
+
+/** Orders up to the limit (total with GST) go to A P Technologies, Mangaon; above it to A P Technovation, Panvel. */
+export function suggestCompany(totalWithGst: number, limit: number | null | undefined): CompanyId {
+  const l = limit ?? 500000;
+  return totalWithGst > 0 && totalWithGst <= l ? 2 : 1;
+}
+
+export function companyLabel(c: CompanySettings | undefined): string {
+  if (!c) return '';
+  return c.short_name ? `${c.brand_name || c.name} · ${c.short_name}` : c.brand_name || c.name;
 }
 
 // ───────── Validation ─────────

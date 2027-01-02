@@ -10,7 +10,7 @@ import type { CompanySettings, PaymentMode } from '@/lib/database.types';
 import { invoiceHtml } from '@/lib/invoice-pdf';
 import { invoiceStatus, receiptMessage, reminderMessage } from '@/lib/ledger';
 import { PAYMENT_MODE_LABEL, useInvoice, useRecordPayment, useUpdateInvoice, type InvoiceDetail } from '@/lib/money-queries';
-import { blankToNull, useCompany } from '@/lib/queries';
+import { billingCompany, blankToNull, useCompanies } from '@/lib/queries';
 import { shareQuotePdf } from '@/lib/quote-pdf';
 import { formatDay, salesDay } from '@/constants/sales';
 
@@ -20,10 +20,11 @@ const MODES = (Object.keys(PAYMENT_MODE_LABEL) as PaymentMode[]).map((m) => ({ v
 export default function InvoiceScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const inv = useInvoice(id);
-  const company = useCompany();
+  const companies = useCompanies();
   if (inv.error) return <ErrorText>{inv.error.message}</ErrorText>;
-  if (!inv.data || !company.data) return <Loading />;
-  return <View style={{ flex: 1 }}><InvoiceView key={`${inv.data.invoice.updated_at}-${inv.data.payments.length}`} d={inv.data} company={company.data} /></View>;
+  const company = billingCompany(companies.data, inv.data?.invoice.company_id);
+  if (!inv.data || !company) return <Loading />;
+  return <View style={{ flex: 1 }}><InvoiceView key={`${inv.data.invoice.updated_at}-${inv.data.payments.length}`} d={inv.data} company={company} /></View>;
 }
 
 function InvoiceView({ d, company }: { d: InvoiceDetail; company: CompanySettings }) {

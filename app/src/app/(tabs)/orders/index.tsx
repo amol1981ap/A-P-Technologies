@@ -77,7 +77,7 @@ function OrderCard({ bundle: b }: { bundle: OrderBundle }) {
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Body weight="semibold" size={16}>{b.party?.name ?? 'Customer'}</Body>
-            <Body muted size={13}>{o.number}{o.po_number ? ` · PO ${o.po_number}` : ''}</Body>
+            <Body muted size={13}>{o.number}{o.company_id === 2 ? ' · Mangaon' : ' · Panvel'}{o.po_number ? ` · PO ${o.po_number}` : ''}</Body>
           </View>
           {priced ? <Body weight="semibold">{formatInr(totals(b.items).total).replace(/\.00$/, '')}</Body> : null}
         </View>

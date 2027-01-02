@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { formatNum, waNumber } from '@/lib/calc';
 import { DESPATCH_LABEL, uploadProof, useDespatch, useProofUrl, useUpdateDespatch, type DespatchBundle } from '@/lib/ops-queries';
 import { certificateHtml } from '@/lib/cert-pdf';
-import { productName, useCompany } from '@/lib/queries';
+import { billingCompany, productName, useCompanies } from '@/lib/queries';
 import { shareQuotePdf } from '@/lib/quote-pdf';
 import { useTestsForBatches } from '@/lib/tests-queries';
 
@@ -27,7 +27,7 @@ function Slip({ bundle: b }: { bundle: DespatchBundle }) {
   const mine = isOwner || d.assigned_to === profile?.id;
   const update = useUpdateDespatch();
   const proof = useProofUrl(d.proof_path);
-  const company = useCompany();
+  const companies = useCompanies();
   const batchNos = b.items.map((i) => i.batch_no).filter((x): x is string => !!x);
   const tests = useTestsForBatches(batchNos);
   const [vehicle, setVehicle] = useState(d.vehicle_no ?? '');
@@ -67,12 +67,13 @@ function Slip({ bundle: b }: { bundle: DespatchBundle }) {
   const untested = tests.isSuccess ? [...new Set(batchNos)].filter((n) => !(tests.data ?? []).some((t) => t.test.batch_no === n)) : [];
   const shareCertificate = () =>
     guarded(async () => {
-      if (!company.data) throw new Error('Company details are still loading.');
+      const company = billingCompany(companies.data, b.order?.company_id);
+      if (!company) throw new Error('Company details are still loading.');
       const lines = b.items.map((i) => {
         const p = b.products.find((x) => x.id === i.product_id);
         return { name: p ? productName(p) : 'GFRP rebar', metres: i.metres, batch_no: i.batch_no };
       });
-      await shareQuotePdf(certificateHtml({ company: company.data, party: b.party, despatch: d, order: b.order, lines, tests: tests.data ?? [] }), `${d.number}-certificate`);
+      await shareQuotePdf(certificateHtml({ company, party: b.party, despatch: d, order: b.order, lines, tests: tests.data ?? [] }), `${d.number}-certificate`);
     });
 
   const markLoaded = () =>

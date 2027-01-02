@@ -15,13 +15,15 @@ import {
   useOrder,
   useProductionEntries,
   useReleaseDespatch,
+  useSetOrderCompany,
   useSetStage,
   type OrderBundle,
 } from '@/lib/ops-queries';
 import { costPerMetre, orderMargin } from '@/lib/costing';
 import { useMaterialCost } from '@/lib/purchasing-queries';
 import { useRawStock as useRawStockLines } from '@/lib/ops-queries';
-import { productName, useCompany, useProducts, useTeam } from '@/lib/queries';
+import { productName, useCompanies, useCompany, useProducts, useTeam } from '@/lib/queries';
+import { BillFrom } from '@/components/bill-from';
 
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -45,7 +47,9 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
   const products = useProducts(false).data ?? [];
   const stock = useFinishedStock().data ?? [];
   const setStage = useSetStage();
+  const setCompany = useSetOrderCompany();
   const company = useCompany();
+  const companies = useCompanies();
   const materialCost = useMaterialCost();
   const rawLines = useRawStockLines();
   const [marginSince] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
@@ -121,6 +125,23 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
           <Row label="GST" value={formatInr(totals(b.items).gst)} />
           <Row label="Total" value={formatInr(totals(b.items).total)} bold />
         </Card>
+      ) : null}
+
+      {companies.data && (isOwner || role === 'sales') ? (
+        <BillFrom
+          companies={companies.data}
+          value={o.company_id}
+          total={priced ? totals(b.items).total : 0}
+          editable={isOwner && o.stage !== 'cancelled'}
+          onChange={async (id) => {
+            setMsg('');
+            try {
+              await setCompany.mutateAsync({ id: o.id, companyId: id });
+            } catch (e) {
+              setMsg((e as Error).message);
+            }
+          }}
+        />
       ) : null}
 
       {isOwner && b.items.length > 0 ? (

@@ -188,7 +188,7 @@ export function useCreateQuoteFromLead() {
 export function useUpdateQuote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Quote, 'status' | 'followups_done' | 'closed_reason' | 'valid_until' | 'terms' | 'notes' | 'sent_at'>>) =>
+    mutationFn: async ({ id, ...fields }: { id: string } & Partial<Pick<Quote, 'status' | 'followups_done' | 'closed_reason' | 'valid_until' | 'terms' | 'notes' | 'sent_at' | 'company_id'>>) =>
       unwrap(await supabase.from('quotes').update(fields).eq('id', id).select().single()),
     onSuccess: () => invalidate(qc),
   });

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Label, Loading, Notice, Screen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, formatInr, formatNum } from '@/lib/calc';
 import { gstCsv, gstTotals, purchaseTotals } from '@/lib/ledger';
 import { useGstMonth } from '@/lib/money-queries';
-import { useCompany } from '@/lib/queries';
+import { billingCompany, companyLabel, useCompanies } from '@/lib/queries';
 import { shareCsv } from '@/lib/quote-pdf';
 
 const money = (n: number) => formatInr(n);
@@ -15,25 +15,28 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 export default function GstScreen() {
   const c = useTheme();
-  const company = useCompany();
+  const companies = useCompanies();
+  const [which, setWhich] = useState<'1' | '2'>('1');
+  const company = billingCompany(companies.data, Number(which) as 1 | 2);
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
   const label = cursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const { data, isLoading, error } = useGstMonth(iso(cursor), iso(next));
   const [msg, setMsg] = useState('');
 
-  const rows = (data?.invoices ?? []).map((invoice) => ({ invoice, party: data!.parties.find((p) => p.id === invoice.party_id) ?? null }));
+  const rows = (data?.invoices ?? []).filter((i) => i.company_id === company?.id).map((invoice) => ({ invoice, party: data!.parties.find((p) => p.id === invoice.party_id) ?? null }));
   const t = gstTotals(rows);
-  const buys = (data?.purchases ?? []).map((po) => ({ po, supplier: data!.parties.find((p) => p.id === po.supplier_id) ?? null }));
+  // Supplier bills are not split by business yet; they count under the main business for now.
+  const buys = (company?.id === 1 ? data?.purchases ?? [] : []).map((po) => ({ po, supplier: data!.parties.find((p) => p.id === po.supplier_id) ?? null }));
   const pt = purchaseTotals(buys);
   const output = t.cgst + t.sgst + t.igst;
   const input = pt.cgst + pt.sgst + pt.igst;
 
   async function share() {
     setMsg('');
-    if (!company.data) return;
-    const csv = gstCsv(rows, data?.items ?? [], company.data, label, buys);
-    const name = `sales-register-${iso(cursor).slice(0, 7)}.csv`;
+    if (!company) return;
+    const csv = gstCsv(rows, data?.items ?? [], company, label, buys);
+    const name = `sales-register-${(company.invoice_prefix ?? 'gst').toLowerCase()}-${iso(cursor).slice(0, 7)}.csv`;
     try {
       await shareCsv(csv, name);
     } catch (e) {
@@ -54,6 +57,17 @@ export default function GstScreen() {
           <Text style={{ fontSize: 26, color: c.primaryText }}>›</Text>
         </Pressable>
       </View>
+
+      {(companies.data?.length ?? 0) > 1 ? (
+        <Segmented
+          label="GST registration"
+          options={(companies.data ?? []).map((x) => ({ value: String(x.id) as '1' | '2', label: x.short_name || companyLabel(x) }))}
+          value={which}
+          onChange={setWhich}
+        />
+      ) : null}
+      {company ? <Body muted size={13}>{company.name} · GSTIN {company.gstin ?? 'missing'}. File this return separately.</Body> : null}
+      {company?.id === 2 ? <Notice>Supplier bills are not split by business yet, so input GST here shows only under Panvel for now.</Notice> : null}
 
       {isLoading ? <Loading /> : null}
       <ErrorText>{error?.message}</ErrorText>

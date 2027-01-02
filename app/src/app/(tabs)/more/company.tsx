@@ -1,26 +1,46 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, ErrorText, Field, Label, Loading, Notice, Screen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Label, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import type { CompanySettings } from '@/lib/database.types';
-import { blankToNull, GSTIN_PATTERN, useCompany, useSaveCompany } from '@/lib/queries';
+import type { CompanyId, CompanySettings } from '@/lib/database.types';
+import { formatInr } from '@/lib/calc';
+import { blankToNull, GSTIN_PATTERN, useCompanies, useSaveCompany } from '@/lib/queries';
 
-const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms', 'whatsapp_auto_reply'] as const;
+const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms', 'whatsapp_auto_reply', 'short_name', 'invoice_prefix'] as const;
 type Key = (typeof KEYS)[number];
 type Form = Record<Key, string>;
 
 export default function CompanyScreen() {
-  const { data, isLoading, error } = useCompany();
+  const { data, isLoading, error } = useCompanies();
+  const [which, setWhich] = useState<'1' | '2'>('1');
   if (error) return <ErrorText>{error.message}</ErrorText>;
   if (isLoading || !data) return <Loading />;
-  return <CompanyForm data={data} />;
+  const row = data.find((c) => c.id === Number(which));
+  const main = data.find((c) => c.id === 1);
+  if (!row || !main) return <Loading />;
+  return (
+    <Screen nested>
+      {data.length > 1 ? (
+        <Segmented
+          label="Billing business"
+          options={data.map((c) => ({ value: String(c.id) as '1' | '2', label: c.short_name ? `${c.short_name} · ${c.brand_name || c.name}` : c.brand_name || c.name }))}
+          value={which}
+          onChange={setWhich}
+        />
+      ) : null}
+      <CompanyForm key={row.id} data={row} limit={main.small_order_limit} />
+    </Screen>
+  );
 }
 
-function CompanyForm({ data }: { data: CompanySettings }) {
+function CompanyForm({ data, limit: savedLimit }: { data: CompanySettings; limit: number | null }) {
   const { isOwner } = useAuth();
-  const save = useSaveCompany();
+  const id = data.id as CompanyId;
+  const isMain = id === 1;
+  const save = useSaveCompany(id);
+  const [limit, setLimit] = useState(savedLimit != null ? String(savedLimit) : '500000');
   const [f, setF] = useState<Form>(
     () => Object.fromEntries(KEYS.map((k) => [k, (data[k as keyof CompanySettings] as string | null) ?? ''])) as Form,
   );
@@ -39,11 +59,15 @@ function CompanyForm({ data }: { data: CompanySettings }) {
     if (gstin && !GSTIN_PATTERN.test(gstin)) return setMsg('GSTIN should be 15 characters, like 27ABCDE1234F1Z5.');
     if (!f.name.trim()) return setMsg('Enter the company name.');
     if (overhead.trim() !== '' && !(Number(overhead) >= 0)) return setMsg('Other cost per metre must be zero or more.');
+    const prefix = f.invoice_prefix.trim().toUpperCase();
+    if (prefix && !/^[A-Z0-9]{1,8}$/.test(prefix)) return setMsg('Invoice prefix: up to 8 capital letters or numbers, like APT.');
+    if (isMain && !(Number(limit) >= 0 && limit.trim() !== '')) return setMsg('Enter the order limit in rupees, like 500000.');
     try {
       await save.mutateAsync({
         ...Object.fromEntries(KEYS.map((k) => [k, blankToNull(f[k])])),
         name: f.name.trim(),
-        overhead_per_m: overhead.trim() === '' ? 0 : Number(overhead),
+        invoice_prefix: prefix || null,
+        ...(isMain ? { overhead_per_m: overhead.trim() === '' ? 0 : Number(overhead), small_order_limit: Number(limit) } : { whatsapp_auto_reply: null }),
         gstin: gstin || null,
         // GSTIN starts with the state code.
         state_code: blankToNull(f.state_code) ?? (gstin ? gstin.slice(0, 2) : null),
@@ -56,10 +80,14 @@ function CompanyForm({ data }: { data: CompanySettings }) {
 
   const e = isOwner;
   return (
-    <Screen nested>
+    <>
       {!isOwner ? <Notice>Only the owner can change these details.</Notice> : null}
       <Label style={{ marginLeft: Spacing.one }}>Business</Label>
       <Card style={{ gap: Spacing.three }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Field label="Short name" value={f.short_name} onChangeText={set('short_name')} editable={e} autoCapitalize="words" hint="On the Bill from switch" /></View>
+          <View style={{ flex: 1 }}><Field label="Invoice prefix" value={f.invoice_prefix} onChangeText={set('invoice_prefix')} editable={e} autoCapitalize="characters" hint={`Numbers look like ${(f.invoice_prefix.trim().toUpperCase() || 'INV')}/26-27/0001`} /></View>
+        </View>
         <Field label="Legal name" value={f.name} onChangeText={set('name')} editable={e} autoCapitalize="words" hint="Printed on invoices, quotes and letters" />
         <Field label="Brand name" value={f.brand_name} onChangeText={set('brand_name')} editable={e} autoCapitalize="words" hint="Short name used in messages, posts and screens" />
         <Field label="GSTIN" value={f.gstin} onChangeText={set('gstin')} editable={e} autoCapitalize="characters" />
@@ -99,19 +127,32 @@ function CompanyForm({ data }: { data: CompanySettings }) {
           placeholder="Delivery, payment, validity, freight…"
         />
       </Card>
-      <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>WhatsApp auto-reply</Label>
-      <Card style={{ gap: Spacing.three }}>
-        <Field
-          label="First reply to a new enquiry"
-          value={f.whatsapp_auto_reply}
-          onChangeText={set('whatsapp_auto_reply')}
-          editable={e}
-          multiline
-          placeholder="Thank you for contacting A P Technovation. Our team will call you shortly."
-          hint="Sent once, automatically, when someone messages the WhatsApp Business number for the first time. Leave empty for no auto-reply."
-        />
-      </Card>
-      {isOwner ? (
+      {isMain ? (
+        <>
+          <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Which business bills an order</Label>
+          <Card style={{ gap: Spacing.three }}>
+            <Field label="Small order limit, with GST (₹)" value={limit} onChangeText={(v) => { setSaved(false); setLimit(v); }} editable={e} keyboard="numeric" />
+            <Body muted size={13}>
+              Orders up to {Number(limit) >= 0 ? formatInr(Number(limit)) : '—'} are suggested for A P Technologies, Mangaon. Bigger orders for A P Technovation, Panvel. You can change it on each quote and order.
+            </Body>
+          </Card>
+        </>
+      ) : null}
+      {isMain ? <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>WhatsApp auto-reply</Label> : null}
+      {isMain ? (
+        <Card style={{ gap: Spacing.three }}>
+          <Field
+            label="First reply to a new enquiry"
+            value={f.whatsapp_auto_reply}
+            onChangeText={set('whatsapp_auto_reply')}
+            editable={e}
+            multiline
+            placeholder="Thank you for contacting A P Technovation. Our team will call you shortly."
+            hint="Sent once, automatically, when someone messages the WhatsApp Business number for the first time. Leave empty for no auto-reply."
+          />
+        </Card>
+      ) : null}
+      {isOwner && isMain ? (
         <>
           <Label style={{ marginLeft: Spacing.one, marginTop: Spacing.two }}>Cost, for you only</Label>
           <Card style={{ gap: Spacing.three }}>
@@ -122,6 +163,6 @@ function CompanyForm({ data }: { data: CompanySettings }) {
       <ErrorText>{msg}</ErrorText>
       {saved ? <Notice>Saved.</Notice> : null}
       {isOwner ? <Button label="Save" onPress={submit} busy={save.isPending} /> : null}
-    </Screen>
+    </>
   );
 }

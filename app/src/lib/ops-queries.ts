@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import type {
+  CompanyId,
   Despatch,
   DespatchItem,
   DespatchStatus,
@@ -91,10 +92,11 @@ export function useCreateOrderFromQuote() {
       if (existing.length) return existing[0].id;
       const items = unwrap(await supabase.from('quote_items').select('*').eq('quote_id', a.quoteId));
       if (items.length === 0) throw new Error('This quote has no items.');
+      const quote = unwrap(await supabase.from('quotes').select('company_id').eq('id', a.quoteId).single());
       const order = unwrap(
         await supabase
           .from('orders')
-          .insert({ quote_id: a.quoteId, party_id: a.partyId, po_number: a.poNumber, site_address: a.siteAddress, due_date: a.dueDate })
+          .insert({ quote_id: a.quoteId, party_id: a.partyId, po_number: a.poNumber, site_address: a.siteAddress, due_date: a.dueDate, company_id: quote.company_id })
           .select()
           .single(),
       );
@@ -112,6 +114,15 @@ export function useCreateOrderFromQuote() {
       }
       return order.id;
     },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+export function useSetOrderCompany() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, companyId }: { id: string; companyId: CompanyId }) =>
+      unwrap(await supabase.from('orders').update({ company_id: companyId }).eq('id', id).select().single()),
     onSuccess: () => invalidate(qc),
   });
 }

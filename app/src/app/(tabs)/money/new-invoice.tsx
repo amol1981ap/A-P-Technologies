@@ -8,17 +8,19 @@ import { formatInr, formatNum } from '@/lib/calc';
 import type { CompanySettings } from '@/lib/database.types';
 import { computeInvoice, detectInterstate, rupeesInWords } from '@/lib/gst';
 import { linesFromDespatch, useIssueInvoice, useUninvoiced, type Uninvoiced } from '@/lib/money-queries';
-import { blankToNull, useCompany } from '@/lib/queries';
+import { billingCompany, blankToNull, companyLabel, useCompanies } from '@/lib/queries';
 
 export default function NewInvoiceScreen() {
   const { despatchId } = useLocalSearchParams<{ despatchId?: string }>();
   const todo = useUninvoiced();
-  const company = useCompany();
+  const companies = useCompanies();
   if (todo.error) return <ErrorText>{todo.error.message}</ErrorText>;
-  if (!todo.data || !company.data) return <Loading />;
+  if (!todo.data || !companies.data) return <Loading />;
   const u = todo.data.find((x) => x.despatch.id === despatchId);
   if (!u) return <Screen nested><Notice>This despatch already has an invoice, or could not be found.</Notice></Screen>;
-  return <Form u={u} company={company.data} />;
+  const company = billingCompany(companies.data, u.order.company_id);
+  if (!company) return <Loading />;
+  return <Form u={u} company={company} />;
 }
 
 function Form({ u, company }: { u: Uninvoiced; company: CompanySettings }) {
@@ -37,8 +39,8 @@ function Form({ u, company }: { u: Uninvoiced; company: CompanySettings }) {
 
   async function submit() {
     setMsg('');
-    if (!company.gstin) return setMsg('Add your GSTIN in More › Company details first.');
-    if (!company.state_code) return setMsg('Add your state in More › Company details first.');
+    if (!company.gstin) return setMsg(`Add the GSTIN for ${company.name} in More › Company details first.`);
+    if (!company.state_code) return setMsg(`Add the state for ${company.name} in More › Company details first.`);
     if (lines.length === 0 || missing.length > 0) return setMsg('Every despatched product needs a rate on the order.');
     const t = Number(terms);
     if (!Number.isInteger(t) || t < 0 || t > 180) return setMsg('Payment terms must be 0 to 180 days.');
@@ -64,6 +66,7 @@ function Form({ u, company }: { u: Uninvoiced; company: CompanySettings }) {
       <Card style={{ gap: 6 }}>
         <Body weight="semibold" size={18}>{u.party.name}</Body>
         <Body muted size={13}>{u.despatch.number} · {u.order.number}{u.order.po_number ? ` · PO ${u.order.po_number}` : ''}</Body>
+        <Body size={13}>Billed from <Body weight="semibold" size={13}>{companyLabel(company)}</Body>{company.gstin ? ` · GSTIN ${company.gstin}` : ''}</Body>
         {u.party.gstin ? <Body muted size={13}>GSTIN {u.party.gstin}</Body> : <Body size={13} style={{ color: '#8A4321' }}>No GSTIN on this customer. The invoice will say unregistered.</Body>}
       </Card>
 

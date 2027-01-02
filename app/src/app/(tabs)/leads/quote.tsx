@@ -8,9 +8,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { addDaysIso, formatDate, formatInr, formatNum, isPriced, lineKg, lineTaxable, totals, waNumber } from '@/lib/calc';
 import type { CompanySettings, QuoteItem } from '@/lib/database.types';
+import { BillFrom } from '@/components/bill-from';
 import { FOLLOWUP_DAYS, followUpMessage, followUpState } from '@/lib/followups';
 import { useCreateOrderFromQuote, useOrders } from '@/lib/ops-queries';
-import { blankToNull, productName, useCompany, useProducts, type ProductWithRate } from '@/lib/queries';
+import { billingCompany, blankToNull, productName, useCompanies, useProducts, type ProductWithRate } from '@/lib/queries';
 import { quoteHtml, shareQuotePdf } from '@/lib/quote-pdf';
 import {
   QUOTE_STATUS_LABEL,
@@ -28,10 +29,12 @@ export default function QuoteScreen() {
   const { isOwner } = useAuth();
   const quote = useQuote(id);
   const products = useProducts(isOwner);
-  const company = useCompany();
+  const companies = useCompanies();
 
   if (quote.error) return <ErrorText>{quote.error.message}</ErrorText>;
-  if (!quote.data || !products.data || !company.data) return <Loading />;
+  if (!quote.data || !products.data || !companies.data) return <Loading />;
+  const company = billingCompany(companies.data, quote.data.quote.company_id);
+  if (!company) return <Loading />;
 
   const sig = quote.data.items.map((i) => `${i.id}:${i.metres}:${i.rate_per_kg}:${i.gst_percent}`).join('|');
   return (
@@ -39,14 +42,15 @@ export default function QuoteScreen() {
       key={`${quote.data.quote.id}-${quote.data.quote.updated_at}-${sig}`}
       bundle={quote.data}
       products={products.data}
-      company={company.data}
+      company={company}
+      companies={companies.data}
     />
   );
 }
 
 type Edit = { metres: string; rate: string; gst: string };
 
-function QuoteView({ bundle, products, company }: { bundle: QuoteListItem; products: ProductWithRate[]; company: CompanySettings }) {
+function QuoteView({ bundle, products, company, companies }: { bundle: QuoteListItem; products: ProductWithRate[]; company: CompanySettings; companies: CompanySettings[] }) {
   const c = useTheme();
   const { isOwner } = useAuth();
   const { quote: q, items, party, lead, customer } = bundle;
@@ -299,6 +303,14 @@ function QuoteView({ bundle, products, company }: { bundle: QuoteListItem; produ
           <Row2 label="Total" value={formatInr(t.total)} bold />
         </Card>
       ) : null}
+
+      <BillFrom
+        companies={companies}
+        value={q.company_id}
+        total={ready ? t.total : 0}
+        editable={draft || q.status === 'sent'}
+        onChange={(id) => guarded(async () => void (await updateQuote.mutateAsync({ id: q.id, company_id: id })))}
+      />
 
       {draft ? (
         <Card style={{ gap: Spacing.three }}>

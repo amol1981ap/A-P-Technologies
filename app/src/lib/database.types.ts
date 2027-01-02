@@ -52,8 +52,17 @@ export type CompanySettings = {
   quote_terms: string | null;
   /** Sent once to a new WhatsApp enquirer. Empty = off. */
   whatsapp_auto_reply: string | null;
+  /** Name on the Bill from switch, e.g. "Panvel". */
+  short_name: string | null;
+  /** Start of each invoice number, e.g. APTN gives APTN/26-27/0001. */
+  invoice_prefix: string | null;
+  /** Row 1 only: orders up to this total (with GST) are suggested for business 2. */
+  small_order_limit: number | null;
   updated_at: string;
 };
+
+/** 1 = A P Technovation Pvt Ltd (Panvel), 2 = A P Technologies (Mangaon). */
+export type CompanyId = 1 | 2;
 
 export type Product = {
   id: string;
@@ -191,6 +200,7 @@ export type Quote = {
   sent_at: string | null;
   followups_done: number;
   closed_reason: string | null;
+  company_id: CompanyId;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -216,6 +226,7 @@ export type Order = {
   stage: OrderStage;
   due_date: string | null;
   notes: string | null;
+  company_id: CompanyId;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -339,6 +350,7 @@ export type Invoice = {
   promised_on: string | null;
   promise_note: string | null;
   notes: string | null;
+  company_id: CompanyId;
   created_at: string;
   updated_at: string;
 };
