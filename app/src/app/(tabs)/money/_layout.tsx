@@ -20,6 +20,7 @@ export default function MoneyLayout() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="new-invoice" options={{ title: 'New invoice' }} />
       <Stack.Screen name="invoice" options={{ title: 'Invoice' }} />
+      <Stack.Screen name="service-invoice" options={{ title: 'Consulting invoice' }} />
       <Stack.Screen name="gst" options={{ title: 'GST sheet' }} />
       <Stack.Screen name="incentives" options={{ title: 'Incentives' }} />
     </Stack>

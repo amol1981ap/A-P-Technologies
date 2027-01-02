@@ -10,16 +10,17 @@ import type { CompanySettings } from '@/lib/database.types';
 import { detectInterstate } from '@/lib/gst';
 import { useRawStock } from '@/lib/ops-queries';
 import { PO_STATUS_LABEL, useReceivePurchaseOrder, useUpdatePurchaseOrder, usePurchaseOrder, type PoRow } from '@/lib/purchasing-queries';
-import { blankToNull, useCompany } from '@/lib/queries';
+import { billingCompany, blankToNull, companyLabel, useCompanies } from '@/lib/queries';
 
 export default function PoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const po = usePurchaseOrder(id);
-  const company = useCompany();
+  const companies = useCompanies();
   const raw = useRawStock();
+  const company = billingCompany(companies.data, po.data?.po.company_id);
   if (po.error) return <ErrorText>{po.error.message}</ErrorText>;
-  if (!po.data || !company.data || !raw.data) return <Loading />;
-  return <PoView key={`${po.data.po.updated_at}`} row={po.data} company={company.data} names={new Map(raw.data.map((r) => [r.id, `${r.name} (${r.unit})`]))} />;
+  if (!po.data || !company || !raw.data) return <Loading />;
+  return <PoView key={`${po.data.po.updated_at}`} row={po.data} company={company} names={new Map(raw.data.map((r) => [r.id, `${r.name} (${r.unit})`]))} />;
 }
 
 function PoView({ row: r, company, names }: { row: PoRow; company: CompanySettings; names: Map<string, string> }) {
@@ -68,6 +69,7 @@ function PoView({ row: r, company, names }: { row: PoRow; company: CompanySettin
           <Chip tone={po.status === 'received' ? 'calm' : po.status === 'ordered' ? 'neutral' : 'attention'}>{PO_STATUS_LABEL[po.status]}</Chip>
         </View>
         {r.supplier?.gstin ? <Body muted size={13}>GSTIN {r.supplier.gstin}</Body> : null}
+        <Body muted size={13}>For {companyLabel(company)} · bill to GSTIN {company.gstin ?? 'missing'}</Body>
       </Card>
 
       <Label style={{ marginLeft: Spacing.one }}>Items</Label>

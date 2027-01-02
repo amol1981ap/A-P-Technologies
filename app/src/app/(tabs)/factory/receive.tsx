@@ -5,9 +5,12 @@ import { Button, Card, ChipPicker, ErrorText, Field, Loading, Screen } from '@/c
 import { Spacing } from '@/constants/theme';
 import { useRawStock, useReceiveStock } from '@/lib/ops-queries';
 import { blankToNull } from '@/lib/queries';
+import type { CompanyId } from '@/lib/database.types';
+import { UnitPicker } from '@/components/unit-picker';
 
 export default function ReceiveScreen() {
   const raw = useRawStock();
+  const [works, setWorks] = useState<CompanyId>(1);
   const save = useReceiveStock();
   const [material, setMaterial] = useState<string | null>(null);
   const [qty, setQty] = useState('');
@@ -22,7 +25,7 @@ export default function ReceiveScreen() {
     if (!material) return setMsg('Choose the material.');
     if (!(q > 0)) return setMsg('Enter the quantity received.');
     try {
-      await save.mutateAsync({ material_id: material, qty: q, note: blankToNull(note) });
+      await save.mutateAsync({ material_id: material, qty: q, note: blankToNull(note), company_id: works });
       router.back();
     } catch (e) {
       setMsg((e as Error).message);
@@ -31,6 +34,7 @@ export default function ReceiveScreen() {
 
   return (
     <Screen nested>
+      <UnitPicker label="Received at" value={works} onChange={setWorks} />
       <Card style={{ gap: Spacing.three }}>
         <ChipPicker label="Material" options={raw.data.map((r) => ({ value: r.id, label: r.name }))} value={material} onChange={setMaterial} />
         <Field label={`Quantity received (${unit})`} value={qty} onChangeText={setQty} keyboard="decimal-pad" />

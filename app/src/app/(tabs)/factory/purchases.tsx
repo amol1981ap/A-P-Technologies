@@ -1,4 +1,6 @@
 import { router } from 'expo-router';
+import type { CompanyId } from '@/lib/database.types';
+import { UNIT_NAME, UnitPicker } from '@/components/unit-picker';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -22,7 +24,7 @@ export default function PurchasesScreen() {
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Body weight="semibold" size={16}>{r.supplier?.name ?? 'Supplier'}</Body>
-              <Body muted size={13}>{r.po.number} · {r.items.length} item{r.items.length === 1 ? '' : 's'} · {formatInr(r.po.status === 'received' ? r.po.taxable_value : r.subtotal).replace(/\.00$/, '')} before GST</Body>
+              <Body muted size={13}>{r.po.number} · {UNIT_NAME[r.po.company_id]} · {r.items.length} item{r.items.length === 1 ? '' : 's'} · {formatInr(r.po.status === 'received' ? r.po.taxable_value : r.subtotal).replace(/\.00$/, '')} before GST</Body>
               {r.po.status === 'ordered' && r.po.expected_date ? <Body muted size={12}>Expected {formatDate(r.po.expected_date)}</Body> : null}
             </View>
             <Chip tone={r.po.status === 'received' ? 'calm' : r.po.status === 'ordered' ? 'neutral' : 'attention'}>{PO_STATUS_LABEL[r.po.status]}</Chip>
@@ -41,6 +43,7 @@ function NewPo({ onDone }: { onDone: () => void }) {
   const raw = useRawStock();
   const create = useCreatePurchaseOrder();
   const [supplier, setSupplier] = useState<string | null>(null);
+  const [works, setWorks] = useState<CompanyId>(1);
   const [lines, setLines] = useState<Line[]>([{ material_id: null, qty: '', rate: '', gst: '18' }]);
   const [expected, setExpected] = useState(addDaysIso(7));
   const [notes, setNotes] = useState('');
@@ -63,6 +66,7 @@ function NewPo({ onDone }: { onDone: () => void }) {
     try {
       const id = await create.mutateAsync({
         supplierId: supplier,
+        companyId: works,
         expectedDate: blankToNull(expected),
         notes: blankToNull(notes),
         items: valid.map((l) => ({ material_id: l.material_id!, qty: Number(l.qty), rate: Number(l.rate), gst_percent: Number(l.gst) })),
@@ -77,6 +81,8 @@ function NewPo({ onDone }: { onDone: () => void }) {
   return (
     <Card style={{ gap: Spacing.three }}>
       <Body weight="semibold" size={16}>New purchase order</Body>
+      <UnitPicker label="For which works" value={works} onChange={setWorks} />
+      <Body muted size={12}>{works === 2 ? 'Billed to A P Technologies (Mangaon GSTIN). Goods go into Mangaon stock.' : 'Billed to A P Technovation (Panvel GSTIN). Goods go into Khanav stock.'}</Body>
       {suppliers.data.length === 0 ? <Notice>Add your suppliers first in More › Parties › Suppliers.</Notice> : <ChipPicker label="Supplier" options={suppliers.data.map((s) => ({ value: s.id, label: s.name }))} value={supplier} onChange={setSupplier} />}
       {lines.map((l, i) => (
         <View key={i} style={{ gap: 8 }}>

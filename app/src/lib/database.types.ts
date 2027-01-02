@@ -253,6 +253,8 @@ export type Despatch = {
   proof_path: string | null;
   delivered_at: string | null;
   released_by: string | null;
+  /** The unit it leaves from: the business that bills the order. */
+  company_id: CompanyId;
   created_at: string;
   updated_at: string;
 };
@@ -269,6 +271,8 @@ export type ProductionEntry = {
   resin_kg: number | null;
   roving_kg: number | null;
   notes: string | null;
+  /** The unit that made it: 1 = Khanav, 2 = Mangaon. */
+  company_id: CompanyId;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -283,11 +287,27 @@ export type RawMaterialMovement = {
   movement_date: string;
   production_entry_id: string | null;
   note: string | null;
+  company_id: CompanyId;
   created_by: string | null;
   created_at: string;
 };
 export type FinishedStock = { product_id: string | null; produced_m: number | null; despatched_m: number | null; on_hand_m: number | null; reorder_level_m: number | null };
 export type RawMaterialStock = { material_id: string | null; name: string | null; unit: string | null; sort: number | null; on_hand: number | null; avg_daily_use: number | null };
+export type FinishedStockByUnit = { company_id: CompanyId; product_id: string; on_hand_m: number };
+export type RawMaterialStockByUnit = RawMaterialStock & { company_id: CompanyId };
+export type StockTransfer = {
+  id: string;
+  number: string;
+  transfer_date: string;
+  from_company: CompanyId;
+  to_company: CompanyId;
+  invoice_id: string | null;
+  vehicle_no: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+export type StockTransferItem = { id: string; transfer_id: string; product_id: string; metres: number };
 
 export type ProspectStatus = 'new' | 'contacted' | 'interested' | 'converted' | 'dropped';
 export type Prospect = {
@@ -369,6 +389,9 @@ export type InvoiceItem = {
   cgst: number;
   sgst: number;
   igst: number;
+  /** goods = rebar by kg; service = quantity × rate, SAC in hsn_code. */
+  line_kind: 'goods' | 'service';
+  unit: string | null;
 };
 export type Payment = {
   id: string;
@@ -411,6 +434,7 @@ export type PurchaseOrder = {
   igst: number;
   total: number;
   paid_on: string | null;
+  company_id: CompanyId;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -1178,11 +1202,13 @@ export type Database = {
       despatch_items: Table<DespatchItem, Pick<DespatchItem, 'despatch_id' | 'product_id' | 'metres'> & Partial<Pick<DespatchItem, 'batch_no'>>>;
       production_entries: Table<ProductionEntry, Pick<ProductionEntry, 'product_id' | 'good_m'> & Partial<Omit<ProductionEntry, 'id' | 'product_id' | 'good_m' | 'batch_no' | 'created_at' | 'updated_at' | 'created_by'>>>;
       raw_materials: Table<RawMaterial, Partial<RawMaterial>>;
-      raw_material_movements: Table<RawMaterialMovement, Pick<RawMaterialMovement, 'material_id' | 'qty' | 'kind'> & Partial<Pick<RawMaterialMovement, 'movement_date' | 'note'>>>;
+      raw_material_movements: Table<RawMaterialMovement, Pick<RawMaterialMovement, 'material_id' | 'qty' | 'kind'> & Partial<Pick<RawMaterialMovement, 'movement_date' | 'note' | 'company_id'>>>;
+      stock_transfers: Table<StockTransfer, Pick<StockTransfer, 'from_company' | 'to_company'> & Partial<Pick<StockTransfer, 'transfer_date' | 'invoice_id' | 'vehicle_no' | 'note'>>>;
+      stock_transfer_items: Table<StockTransferItem, Omit<StockTransferItem, 'id'>>;
       marketing_spend: Table<MarketingSpend, Pick<MarketingSpend, 'month' | 'source' | 'amount'> & Partial<Pick<MarketingSpend, 'note'>>>;
       prospects: Table<Prospect, Pick<Prospect, 'name'> & Partial<Omit<Prospect, 'id' | 'name' | 'created_at' | 'updated_at' | 'created_by'>>>;
       invoices: Table<Invoice, Pick<Invoice, 'party_id'> & Partial<Omit<Invoice, 'id' | 'party_id' | 'number' | 'created_at' | 'updated_at'>>>;
-      invoice_items: Table<InvoiceItem, Omit<InvoiceItem, 'id'>>;
+      invoice_items: Table<InvoiceItem, Omit<InvoiceItem, 'id' | 'line_kind' | 'unit'> & Partial<Pick<InvoiceItem, 'line_kind' | 'unit'>>>;
       payments: Table<Payment, Pick<Payment, 'party_id' | 'amount'> & Partial<Pick<Payment, 'invoice_id' | 'received_on' | 'mode' | 'reference'>>>;
       purchase_orders: Table<PurchaseOrder, Pick<PurchaseOrder, 'supplier_id'> & Partial<Omit<PurchaseOrder, 'id' | 'number' | 'supplier_id' | 'created_at' | 'updated_at' | 'created_by'>>>;
       purchase_order_items: Table<PurchaseOrderItem, Omit<PurchaseOrderItem, 'id'>>;
@@ -1232,6 +1258,8 @@ export type Database = {
     Views: {
       current_rates: { Row: CurrentRate; Relationships: [] };
       finished_stock: { Row: FinishedStock; Relationships: [] };
+      finished_stock_by_unit: { Row: FinishedStockByUnit; Relationships: [] };
+      raw_material_stock_by_unit: { Row: RawMaterialStockByUnit; Relationships: [] };
       lead_performance: { Row: LeadPerformance; Relationships: [] };
       invoice_balances: { Row: InvoiceBalance; Relationships: [] };
       material_cost: { Row: MaterialCost; Relationships: [] };

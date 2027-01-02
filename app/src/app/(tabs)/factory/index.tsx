@@ -1,35 +1,54 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 
-import { BigNumber, Body, Button, Card, Chip, ErrorText, Header, Label, Loading, Meter, Row, Screen } from '@/components/ui';
+import { BigNumber, Body, Button, Card, Chip, ErrorText, Header, Label, Loading, Meter, Row, Screen, Segmented } from '@/components/ui';
+import type { CompanyId } from '@/lib/database.types';
+import { UNIT_NAME } from '@/components/unit-picker';
 import { Spacing } from '@/constants/theme';
 import { formatNum, addDaysIso } from '@/lib/calc';
 import { RAW_ALERT_DAYS, useFinishedStock, useProductionEntries, useRawStock } from '@/lib/ops-queries';
-import { productName } from '@/lib/queries';
+import { productName, useCompanies } from '@/lib/queries';
 
 const today = () => addDaysIso(0);
 const monthStart = () => `${new Date().toISOString().slice(0, 7)}-01`;
 
 export default function FactoryHome() {
   const { isOwner } = useAuth();
+  const [view, setView] = useState<'all' | '1' | '2'>('all');
+  const unit = view === 'all' ? undefined : (Number(view) as CompanyId);
+  const twoUnits = (useCompanies().data?.length ?? 1) > 1;
   const stock = useFinishedStock();
-  const raw = useRawStock();
+  const raw = useRawStock(unit);
   const month = useProductionEntries(monthStart());
 
-  const entries = month.data ?? [];
+  const entries = (month.data ?? []).filter((e) => !unit || e.company_id === unit);
   const todays = entries.filter((e) => e.entry_date === today());
   const todayM = todays.reduce((s, e) => s + e.good_m, 0);
   const monthGood = entries.reduce((s, e) => s + e.good_m, 0);
   const monthScrap = entries.reduce((s, e) => s + e.scrap_m, 0);
   const scrapPct = monthGood + monthScrap > 0 ? (monthScrap / (monthGood + monthScrap)) * 100 : 0;
-  const products = stock.data ?? [];
+  const products = (stock.data ?? []).map((s) => {
+    if (!unit) return s;
+    const onHand = s.byUnit[unit];
+    return { ...s, onHand, low: s.reorder > 0 && onHand < s.reorder };
+  });
   const lowRaw = (raw.data ?? []).filter((r) => r.low);
 
   return (
     <Screen>
       <Header eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} title="Factory" />
+
+      {twoUnits ? (
+        <Segmented
+          label="Works"
+          options={[{ value: 'all', label: 'Both' }, { value: '1', label: UNIT_NAME[1] }, { value: '2', label: UNIT_NAME[2] }]}
+          value={view}
+          onChange={setView}
+        />
+      ) : null}
 
       <View style={styles.grid}>
         <Card style={styles.stat}>
@@ -56,7 +75,7 @@ export default function FactoryHome() {
               <Row key={e.id} first={i === 0}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Body weight="medium">{p ? productName(p) : 'Product'}</Body>
-                  <Body muted size={12}>Batch {e.batch_no}</Body>
+                  <Body muted size={12}>Batch {e.batch_no}{twoUnits ? ` · ${UNIT_NAME[e.company_id]}` : ''}</Body>
                 </View>
                 <Body weight="semibold">{formatNum(e.good_m)} m</Body>
               </Row>
@@ -75,7 +94,12 @@ export default function FactoryHome() {
             const cap = Math.max(s.reorder * 2, s.onHand, 1);
             return (
               <View key={s.product.id} style={styles.stockRow} accessibilityLabel={`${productName(s.product)}: ${formatNum(s.onHand)} metres${s.low ? ', low stock' : ''}`}>
-                <Body weight="medium" style={{ width: 118 }} size={13}>{productName(s.product)}</Body>
+                <View style={{ width: 118 }}>
+                  <Body weight="medium" size={13}>{productName(s.product)}</Body>
+                  {twoUnits && !unit && (s.byUnit[1] !== 0 || s.byUnit[2] !== 0) ? (
+                    <Body muted size={11}>K {formatNum(s.byUnit[1])} · M {formatNum(s.byUnit[2])}</Body>
+                  ) : null}
+                </View>
                 <Meter value={Math.max(0, s.onHand) / cap} marker={s.reorder > 0 ? s.reorder / cap : undefined} tone={s.low ? 'attention' : 'calm'} />
                 <Body size={13} style={{ width: 70, textAlign: 'right' }}>{formatNum(s.onHand)} m</Body>
               </View>
@@ -100,6 +124,7 @@ export default function FactoryHome() {
       </Card>
       <Button label="Receive material" variant="secondary" onPress={() => router.push('/factory/receive')} />
       {isOwner ? <Button label="Purchase orders" variant="secondary" onPress={() => router.push('/factory/purchases')} /> : null}
+      {isOwner && twoUnits ? <Button label="Transfer bars between businesses" variant="secondary" onPress={() => router.push('/factory/transfer')} /> : null}
 
       <Label style={styles.section}>Quality</Label>
       <Button label="Quality: batch tests & certificates" variant="secondary" onPress={() => router.push('/factory/tests')} />

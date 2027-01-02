@@ -33,7 +33,7 @@ export const STAGE_BAND = ['#D6E7DF', '#9CCBB8', '#5E9E84', '#2F7259', '#1F5C46'
 export const DESPATCH_LABEL: Record<DespatchStatus, string> = { pending: 'To load', loaded: 'Loaded', delivered: 'Delivered' };
 
 const invalidate = (qc: QueryClient) => {
-  for (const k of ['orders', 'order', 'despatches', 'despatch', 'stock', 'production', 'raw']) qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ['orders', 'order', 'despatches', 'despatch', 'stock', 'production', 'raw', 'transfers']) qc.invalidateQueries({ queryKey: [k] });
 };
 
 // ───────────── Orders ─────────────
@@ -233,22 +233,34 @@ export function useProofUrl(path: string | null | undefined) {
 }
 
 // ───────────── Factory ─────────────
-export type StockLine = { product: Product; produced: number; despatched: number; onHand: number; reorder: number; low: boolean };
+export type StockLine = {
+  product: Product;
+  produced: number;
+  despatched: number;
+  onHand: number;
+  /** On hand at each unit: 1 = Khanav, 2 = Mangaon. */
+  byUnit: Record<CompanyId, number>;
+  reorder: number;
+  low: boolean;
+};
 
 export function useFinishedStock() {
   return useQuery({
     queryKey: ['stock'],
     queryFn: async (): Promise<StockLine[]> => {
-      const [products, stock] = await Promise.all([
+      const [products, stock, units] = await Promise.all([
         supabase.from('products').select('*').eq('active', true).order('diameter_mm').order('surface'),
         supabase.from('finished_stock').select('*'),
+        supabase.from('finished_stock_by_unit').select('*'),
       ]);
       const s = unwrap(stock);
+      const u = unwrap(units);
       return unwrap(products).map((product) => {
         const row = s.find((x) => x.product_id === product.id);
         const onHand = Number(row?.on_hand_m ?? 0);
         const reorder = Number(product.reorder_level_m ?? 0);
-        return { product, produced: Number(row?.produced_m ?? 0), despatched: Number(row?.despatched_m ?? 0), onHand, reorder, low: reorder > 0 && onHand < reorder };
+        const at = (c: CompanyId) => Number(u.find((x) => x.product_id === product.id && x.company_id === c)?.on_hand_m ?? 0);
+        return { product, produced: Number(row?.produced_m ?? 0), despatched: Number(row?.despatched_m ?? 0), onHand, byUnit: { 1: at(1), 2: at(2) }, reorder, low: reorder > 0 && onHand < reorder };
       });
     },
   });
@@ -265,8 +277,8 @@ export function useProductionEntries(since: string) {
 export function useSaveProduction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (e: { entry_date: string; product_id: string; good_m: number; scrap_m: number; resin_kg: number | null; roving_kg: number | null; notes: string | null }) =>
-      unwrap(await supabase.from('production_entries').upsert(e, { onConflict: 'entry_date,product_id' }).select().single()),
+    mutationFn: async (e: { entry_date: string; product_id: string; good_m: number; scrap_m: number; resin_kg: number | null; roving_kg: number | null; notes: string | null; company_id: CompanyId }) =>
+      unwrap(await supabase.from('production_entries').upsert(e, { onConflict: 'company_id,entry_date,product_id' }).select().single()),
     onSuccess: () => invalidate(qc),
   });
 }
@@ -274,11 +286,14 @@ export function useSaveProduction() {
 export type RawLine = { id: string; name: string; unit: string; onHand: number; perDay: number; daysLeft: number | null; low: boolean };
 export const RAW_ALERT_DAYS = 7;
 
-export function useRawStock() {
+/** Raw material on hand: both units together, or one unit (1 = Khanav, 2 = Mangaon). */
+export function useRawStock(unit?: CompanyId) {
   return useQuery({
-    queryKey: ['raw'],
+    queryKey: ['raw', unit ?? 'all'],
     queryFn: async (): Promise<RawLine[]> => {
-      const rows = unwrap(await supabase.from('raw_material_stock').select('*').order('sort'));
+      const rows = unit
+        ? unwrap(await supabase.from('raw_material_stock_by_unit').select('*').eq('company_id', unit).order('sort'))
+        : unwrap(await supabase.from('raw_material_stock').select('*').order('sort'));
       return rows.map((r) => {
         const perDay = Number(r.avg_daily_use ?? 0);
         const onHand = Number(r.on_hand ?? 0);
@@ -292,7 +307,7 @@ export function useRawStock() {
 export function useReceiveStock() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (r: { material_id: string; qty: number; note: string | null }) =>
+    mutationFn: async (r: { material_id: string; qty: number; note: string | null; company_id: CompanyId }) =>
       unwrap(await supabase.from('raw_material_movements').insert({ ...r, kind: 'receipt' as const }).select().single()),
     onSuccess: () => invalidate(qc),
   });

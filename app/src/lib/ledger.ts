@@ -138,7 +138,7 @@ export function gstCsv(rows: GstRow[], items: InvoiceItem[], company: CompanySet
   const byHsn = new Map<string, { qty: number; taxable: number; cgst: number; sgst: number; igst: number }>();
   const ids = new Set(rows.map((r) => r.invoice.id));
   for (const i of items.filter((x) => ids.has(x.invoice_id))) {
-    const k = i.hsn_code ?? '';
+    const k = `${i.hsn_code ?? ''}|${i.line_kind === 'service' ? (i.unit || 'NOS').toUpperCase() : 'MTR'}`;
     const cur = byHsn.get(k) ?? { qty: 0, taxable: 0, cgst: 0, sgst: 0, igst: 0 };
     cur.qty += i.metres;
     cur.taxable += i.taxable;
@@ -147,7 +147,7 @@ export function gstCsv(rows: GstRow[], items: InvoiceItem[], company: CompanySet
     cur.igst += i.igst;
     byHsn.set(k, cur);
   }
-  for (const [hsn, h] of byHsn) out.push([hsn, 'MTR', h.qty.toFixed(2), h.taxable.toFixed(2), h.cgst.toFixed(2), h.sgst.toFixed(2), h.igst.toFixed(2)].map(q).join(','));
+  for (const [key, h] of byHsn) out.push([...key.split('|'), h.qty.toFixed(2), h.taxable.toFixed(2), h.cgst.toFixed(2), h.sgst.toFixed(2), h.igst.toFixed(2)].map(q).join(','));
   out.push('');
   out.push(q('Purchase register (supplier bills received)'));
   out.push(['Supplier bill no', 'Bill date', 'Supplier', 'Supplier GSTIN', 'Taxable value', 'CGST', 'SGST', 'IGST', 'Bill value'].map(q).join(','));

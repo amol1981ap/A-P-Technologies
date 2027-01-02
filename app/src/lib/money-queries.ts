@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { addDaysIso } from './calc';
-import type { Despatch, DespatchItem, Invoice, InvoiceItem, Order, OrderItem, Party, Payment, PaymentMode, Product } from './database.types';
+import type { CompanyId, CompanySettings, Despatch, DespatchItem, Invoice, InvoiceItem, Order, OrderItem, Party, Payment, PaymentMode, Product, PurchaseOrder, StockTransfer } from './database.types';
 import { computeInvoice, type InvoiceLineInput } from './gst';
 import { productName } from './queries';
 import { supabase } from './supabase';
@@ -20,7 +20,7 @@ export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
 };
 
 const invalidate = (qc: QueryClient) => {
-  for (const k of ['invoices', 'invoice', 'uninvoiced', 'gst']) qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ['invoices', 'invoice', 'uninvoiced', 'gst', 'stock', 'transfers']) qc.invalidateQueries({ queryKey: [k] });
 };
 
 // ───────────── Invoices ─────────────
@@ -204,6 +204,138 @@ export function useIssueInvoice() {
   });
 }
 
+/** Writes a draft invoice with its lines, then issues it so it gets its number. */
+async function writeInvoice(fields: Partial<Omit<Invoice, 'id' | 'number' | 'created_at' | 'updated_at'>> & { party_id: string; company_id: CompanyId }, lines: InvoiceLineInput[], interstate: boolean, extra: { line_kind?: 'goods' | 'service'; unit?: string | null }[] = []) {
+  const calc = computeInvoice(lines, interstate);
+  const draft = unwrap(
+    await supabase
+      .from('invoices')
+      .insert({
+        ...fields,
+        taxable_value: calc.taxable,
+        cgst: calc.cgst,
+        sgst: calc.sgst,
+        igst: calc.igst,
+        round_off: calc.roundOff,
+        total: calc.total,
+        status: 'draft',
+        is_interstate: interstate,
+      })
+      .select()
+      .single(),
+  );
+  try {
+    unwrap(await supabase.from('invoice_items').insert(calc.lines.map((l, n) => ({ invoice_id: draft.id, ...l, ...(extra[n] ?? {}) }))).select());
+  } catch (e) {
+    await supabase.from('invoices').update({ status: 'cancelled' }).eq('id', draft.id);
+    throw e;
+  }
+  return unwrap(await supabase.from('invoices').update({ status: 'issued' }).eq('id', draft.id).select().single());
+}
+
+export type ServiceLine = { description: string; sac: string; qty: number; unit: string; rate: number; gst_percent: number };
+
+/** Consulting or other service invoice, not tied to an order. Quantity × rate, SAC code per line. */
+export function useIssueServiceInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { companyId: CompanyId; partyId: string; lines: ServiceLine[]; interstate: boolean; placeOfSupply: string | null; termsDays: number; notes: string | null }) => {
+      if (a.lines.length === 0) throw new Error('Add at least one line.');
+      if (a.lines.some((l) => !l.sac.trim())) throw new Error('Enter the SAC code on every line. Your CA can confirm it.');
+      const lines: InvoiceLineInput[] = a.lines.map((l) => ({ product_id: null, description: l.description.trim(), hsn_code: l.sac.trim(), metres: l.qty, kg_per_m: 1, rate_per_kg: l.rate, gst_percent: l.gst_percent }));
+      const inv = await writeInvoice(
+        { party_id: a.partyId, company_id: a.companyId, invoice_date: addDaysIso(0), due_date: addDaysIso(a.termsDays), terms_days: a.termsDays, place_of_supply: a.placeOfSupply, notes: a.notes },
+        lines,
+        a.interstate,
+        a.lines.map((l) => ({ line_kind: 'service' as const, unit: l.unit.trim() || null })),
+      );
+      return inv.id;
+    },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+/** The other business as a customer record, found by GSTIN or added once. */
+async function partyForCompany(c: CompanySettings): Promise<Party> {
+  if (c.gstin) {
+    const found = unwrap(await supabase.from('parties').select('*').eq('gstin', c.gstin).limit(1));
+    if (found[0]) return found[0];
+  }
+  return unwrap(
+    await supabase
+      .from('parties')
+      .insert({ name: c.name, type: 'customer', gstin: c.gstin, address: c.works_address || c.address, city: c.city, state: c.state, phone: c.phone, notes: 'Our other business. Used for transfers between the two businesses.' })
+      .select()
+      .single(),
+  );
+}
+
+export type TransferLine = { product: Product; metres: number; rate_per_kg: number; gst_percent: number };
+
+/**
+ * Moves bars from one business's unit to the other. Because the two have different GSTINs,
+ * the sending business raises a GST invoice on the receiving one.
+ */
+export function useCreateTransfer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { from: CompanySettings; to: CompanySettings; lines: TransferLine[]; vehicleNo: string | null; note: string | null }) => {
+      if (a.lines.length === 0) throw new Error('Add at least one product.');
+      if (!a.from.gstin || !a.to.gstin) throw new Error('Both businesses need a GSTIN in More › Company details.');
+      if (a.lines.some((l) => !l.product.hsn_code?.trim())) throw new Error('Add the HSN code for every product in More › Products & rates first.');
+      const party = await partyForCompany(a.to);
+      const transfer = unwrap(await supabase.from('stock_transfers').insert({ from_company: a.from.id as CompanyId, to_company: a.to.id as CompanyId, vehicle_no: a.vehicleNo, note: a.note }).select().single());
+      let invoiceId: string | null = null;
+      try {
+        unwrap(await supabase.from('stock_transfer_items').insert(a.lines.map((l) => ({ transfer_id: transfer.id, product_id: l.product.id, metres: l.metres }))).select());
+        const lines: InvoiceLineInput[] = a.lines.map((l) => ({
+          product_id: l.product.id,
+          description: `${productName(l.product)} · transfer ${transfer.number}`,
+          hsn_code: l.product.hsn_code,
+          metres: l.metres,
+          kg_per_m: l.product.kg_per_m,
+          rate_per_kg: l.rate_per_kg,
+          gst_percent: l.gst_percent,
+        }));
+        const interstate = a.from.state_code != null && a.to.state_code != null && a.from.state_code !== a.to.state_code;
+        const inv = await writeInvoice(
+          { party_id: party.id, company_id: a.from.id as CompanyId, invoice_date: addDaysIso(0), due_date: addDaysIso(30), terms_days: 30, place_of_supply: a.to.state, notes: `Transfer ${transfer.number} to ${a.to.name}` },
+          lines,
+          interstate,
+        );
+        invoiceId = inv.id;
+        unwrap(await supabase.from('stock_transfers').update({ invoice_id: inv.id }).eq('id', transfer.id).select().single());
+        return { transfer: transfer.id, invoice: inv.id };
+      } catch (e) {
+        // Undo: cancel any invoice made, and take the transfer back out so the stock is not moved.
+        if (invoiceId) await supabase.from('invoices').update({ status: 'cancelled' }).eq('id', invoiceId);
+        await supabase.from('stock_transfers').delete().eq('id', transfer.id);
+        throw e;
+      }
+    },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+export type TransferRow = StockTransfer & { items: { product_id: string; metres: number }[]; invoice: Invoice | null };
+
+export function useTransfers() {
+  return useQuery({
+    queryKey: ['transfers'],
+    queryFn: async (): Promise<TransferRow[]> => {
+      const rows = unwrap(await supabase.from('stock_transfers').select('*').order('created_at', { ascending: false }).limit(100));
+      if (rows.length === 0) return [];
+      const [items, invs] = await Promise.all([
+        supabase.from('stock_transfer_items').select('*').in('transfer_id', rows.map((r) => r.id)),
+        supabase.from('invoices').select('*').in('id', rows.map((r) => r.invoice_id).filter((x): x is string => !!x)),
+      ]);
+      const it = unwrap(items);
+      const iv = unwrap(invs);
+      return rows.map((r) => ({ ...r, items: it.filter((i) => i.transfer_id === r.id), invoice: iv.find((i) => i.id === r.invoice_id) ?? null }));
+    },
+  });
+}
+
 export function useRecordPayment() {
   const qc = useQueryClient();
   return useMutation({
@@ -239,7 +371,21 @@ export function useGstMonth(from: string, to: string) {
         invoices.length ? supabase.from('invoice_items').select('*').in('invoice_id', invoices.map((i) => i.id)) : Promise.resolve({ data: [] as InvoiceItem[], error: null }),
         partyIds.length ? supabase.from('parties').select('*').in('id', partyIds) : Promise.resolve({ data: [] as Party[], error: null }),
       ]);
-      return { invoices, purchases, items: unwrap(items), parties: unwrap(parties) };
+      // Bars bought from our other business are a supplier bill for the receiving one.
+      const transfers = invoices.length
+        ? unwrap(await supabase.from('stock_transfers').select('*').in('invoice_id', invoices.map((i) => i.id)))
+        : [];
+      return { invoices, purchases, transfers, items: unwrap(items), parties: unwrap(parties) };
     },
   });
+}
+
+/** A transfer invoice seen from the receiving business, shaped like a received purchase order. */
+export function transferAsPurchase(inv: Invoice, t: StockTransfer): PurchaseOrder {
+  return {
+    id: inv.id, number: t.number, supplier_id: inv.party_id, status: 'received', order_date: inv.invoice_date, expected_date: null, notes: null,
+    received_on: inv.invoice_date, supplier_bill_no: inv.number, supplier_bill_date: inv.invoice_date, is_interstate: inv.is_interstate,
+    taxable_value: inv.taxable_value, cgst: inv.cgst, sgst: inv.sgst, igst: inv.igst, total: inv.total, paid_on: null,
+    company_id: t.to_company, created_by: null, created_at: inv.created_at, updated_at: inv.updated_at,
+  };
 }

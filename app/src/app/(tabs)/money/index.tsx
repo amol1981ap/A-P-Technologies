@@ -129,6 +129,7 @@ export default function MoneyHome() {
         );
       })}
 
+      <Button label="Consulting or service invoice" variant="secondary" onPress={() => router.push('/money/service-invoice')} />
       <Button label="GST sheet for your CA" variant="secondary" onPress={() => router.push('/money/gst')} />
       <Button label="Incentives for the team" variant="secondary" onPress={() => router.push('/money/incentives')} />
     </Screen>

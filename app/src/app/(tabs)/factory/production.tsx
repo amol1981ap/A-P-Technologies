@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { Body, Button, Card, ChipPicker, ErrorText, Field, Loading, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { ProductionEntry } from '@/lib/database.types';
+import type { CompanyId, ProductionEntry } from '@/lib/database.types';
+import { UNIT_NAME, UnitPicker } from '@/components/unit-picker';
 import { useFinishedStock, useProductionEntries, useSaveProduction } from '@/lib/ops-queries';
 import { blankToNull, productName } from '@/lib/queries';
 
@@ -16,20 +17,22 @@ export default function ProductionScreen() {
   const stock = useFinishedStock();
   const entries = useProductionEntries(today());
   const [productId, setProductId] = useState<string | null>(null);
+  const [unit, setUnit] = useState<CompanyId>(1);
   if (!stock.data || !entries.data) return <Loading />;
   const products = stock.data.map((s) => s.product);
-  const existing = entries.data.find((e) => e.product_id === productId && e.entry_date === today()) ?? null;
+  const existing = entries.data.find((e) => e.product_id === productId && e.entry_date === today() && e.company_id === unit) ?? null;
 
   return (
     <Screen nested>
+      <UnitPicker label="Where was it made?" value={unit} onChange={setUnit} />
       <ChipPicker label="What did you make?" options={products.map((p) => ({ value: p.id, label: productName(p) }))} value={productId} onChange={setProductId} />
       {products.length === 0 ? <Notice>No products yet. The owner adds them in More › Products & rates.</Notice> : null}
-      {productId ? <EntryForm key={`${productId}-${existing?.updated_at ?? 'new'}`} productId={productId} existing={existing} /> : null}
+      {productId ? <EntryForm key={`${unit}-${productId}-${existing?.updated_at ?? 'new'}`} unit={unit} productId={productId} existing={existing} /> : null}
     </Screen>
   );
 }
 
-function EntryForm({ productId, existing }: { productId: string; existing: ProductionEntry | null }) {
+function EntryForm({ unit, productId, existing }: { unit: CompanyId; productId: string; existing: ProductionEntry | null }) {
   const save = useSaveProduction();
   const [good, setGood] = useState(existing ? String(existing.good_m) : '');
   const [scrap, setScrap] = useState(existing ? String(existing.scrap_m) : '');
@@ -48,7 +51,7 @@ function EntryForm({ productId, existing }: { productId: string; existing: Produ
     const v = num(roving);
     if ((r != null && !(r >= 0)) || (v != null && !(v >= 0))) return setMsg('Material used cannot be negative.');
     try {
-      await save.mutateAsync({ entry_date: today(), product_id: productId, good_m: g, scrap_m: s, resin_kg: r, roving_kg: v, notes: blankToNull(notes) });
+      await save.mutateAsync({ entry_date: today(), product_id: productId, good_m: g, scrap_m: s, resin_kg: r, roving_kg: v, notes: blankToNull(notes), company_id: unit });
       router.back();
     } catch (e) {
       setMsg((e as Error).message);
@@ -68,7 +71,7 @@ function EntryForm({ productId, existing }: { productId: string; existing: Produ
           <View style={{ flex: 1 }}><Field label="Roving used (kg)" value={roving} onChangeText={setRoving} keyboard="decimal-pad" /></View>
         </View>
         <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Stoppages, problems…" />
-        <Body muted size={12}>The batch number is made from today’s date, diameter and surface. Resin and roving are taken off raw material stock.</Body>
+        <Body muted size={12}>The batch number is made from today’s date, diameter and surface{unit === 2 ? ', ending in -M for Mangaon' : ''}. Resin and roving are taken off {UNIT_NAME[unit]} raw material stock.</Body>
       </Card>
       <ErrorText>{msg}</ErrorText>
       <Button label={existing ? 'Update production' : 'Save production'} onPress={submit} busy={save.isPending} />

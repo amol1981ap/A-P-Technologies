@@ -6,7 +6,8 @@ import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, formatInr, formatNum } from '@/lib/calc';
 import { gstCsv, gstTotals, purchaseTotals } from '@/lib/ledger';
-import { useGstMonth } from '@/lib/money-queries';
+import { transferAsPurchase, useGstMonth } from '@/lib/money-queries';
+import type { Party } from '@/lib/database.types';
 import { billingCompany, companyLabel, useCompanies } from '@/lib/queries';
 import { shareCsv } from '@/lib/quote-pdf';
 
@@ -26,8 +27,14 @@ export default function GstScreen() {
 
   const rows = (data?.invoices ?? []).filter((i) => i.company_id === company?.id).map((invoice) => ({ invoice, party: data!.parties.find((p) => p.id === invoice.party_id) ?? null }));
   const t = gstTotals(rows);
-  // Supplier bills are not split by business yet; they count under the main business for now.
-  const buys = (company?.id === 1 ? data?.purchases ?? [] : []).map((po) => ({ po, supplier: data!.parties.find((p) => p.id === po.supplier_id) ?? null }));
+  const buys = (data?.purchases ?? []).filter((po) => po.company_id === company?.id).map((po) => ({ po, supplier: data!.parties.find((p) => p.id === po.supplier_id) ?? null }));
+  // Bars bought from our other business count as a supplier bill here.
+  for (const t of data?.transfers ?? []) {
+    const inv = data!.invoices.find((i) => i.id === t.invoice_id);
+    const from = companies.data?.find((x) => x.id === t.from_company);
+    if (!inv || t.to_company !== company?.id || !from) continue;
+    buys.push({ po: transferAsPurchase(inv, t), supplier: { id: `company-${from.id}`, name: from.name, gstin: from.gstin, state: from.state } as Party });
+  }
   const pt = purchaseTotals(buys);
   const output = t.cgst + t.sgst + t.igst;
   const input = pt.cgst + pt.sgst + pt.igst;
@@ -67,7 +74,6 @@ export default function GstScreen() {
         />
       ) : null}
       {company ? <Body muted size={13}>{company.name} · GSTIN {company.gstin ?? 'missing'}. File this return separately.</Body> : null}
-      {company?.id === 2 ? <Notice>Supplier bills are not split by business yet, so input GST here shows only under Panvel for now.</Notice> : null}
 
       {isLoading ? <Loading /> : null}
       <ErrorText>{error?.message}</ErrorText>

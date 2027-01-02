@@ -111,8 +111,8 @@ function OrderView({ bundle: b }: { bundle: OrderBundle }) {
               {formatNum(i.metres)} m ordered · {formatNum(sent)} m sent · {formatNum(left)} m to go
             </Body>
             {isOwner && left > 0 && s ? (
-              <Body size={13} style={{ color: s.onHand >= left ? c.primaryText : c.attentionText }}>
-                {formatNum(s.onHand)} m in stock{s.onHand < left ? ` · short by ${formatNum(left - s.onHand)} m` : ''}
+              <Body size={13} style={{ color: s.byUnit[o.company_id] >= left ? c.primaryText : c.attentionText }}>
+                {formatNum(s.byUnit[o.company_id])} m in stock at {o.company_id === 2 ? 'Mangaon' : 'Khanav'}{s.byUnit[o.company_id] < left ? ` · short by ${formatNum(left - s.byUnit[o.company_id])} m` : ''}
               </Body>
             ) : null}
           </Card>
@@ -251,7 +251,8 @@ function ReleaseForm({ bundle: b, onDone }: { bundle: OrderBundle; onDone: () =>
         const p = products.find((x) => x.id === r.item.product_id);
         const s = stock.find((x) => x.product.id === r.item.product_id);
         const l = lineOf(r);
-        const short = s && Number(l.metres) > s.onHand;
+        const have = s ? s.byUnit[b.order.company_id] : 0;
+        const short = s && Number(l.metres) > have;
         return (
           <View key={r.item.id} style={{ gap: 8 }}>
             <Body weight="medium">{p ? productName(p) : 'Product'} <Body muted size={13}>· {formatNum(r.left)} m to go</Body></Body>
@@ -263,7 +264,7 @@ function ReleaseForm({ bundle: b, onDone }: { bundle: OrderBundle; onDone: () =>
                 <Field label="Batch no." value={l.batch} autoCapitalize="characters" onChangeText={(v) => setEdits((x) => ({ ...x, [r.item.product_id]: { ...x[r.item.product_id], batch: v } }))} />
               </View>
             </View>
-            {short ? <Body size={12} style={{ color: '#8A4321' }}>Only {formatNum(s!.onHand)} m in stock. You can still release.</Body> : null}
+            {short ? <Body size={12} style={{ color: '#8A4321' }}>Only {formatNum(have)} m in stock at {b.order.company_id === 2 ? 'Mangaon' : 'Khanav'}. You can still release, or transfer bars from the other unit first.</Body> : null}
           </View>
         );
       })}
