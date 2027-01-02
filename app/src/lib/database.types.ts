@@ -45,6 +45,8 @@ export type CompanySettings = {
   overhead_per_m: number;
   /** Most kg of finished bars one purchase order may buy from outside; null means this business does not buy bars. */
   bar_purchase_limit_kg: number | null;
+  /** SAC code filled in on new consulting invoices. */
+  consulting_sac: string;
   phone: string | null;
   whatsapp: string | null;
   email: string | null;

@@ -8,7 +8,7 @@ import type { CompanyId, CompanySettings } from '@/lib/database.types';
 import { formatInr } from '@/lib/calc';
 import { blankToNull, GSTIN_PATTERN, useCompanies, useSaveCompany } from '@/lib/queries';
 
-const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms', 'whatsapp_auto_reply', 'short_name', 'invoice_prefix'] as const;
+const KEYS = ['name', 'brand_name', 'gstin', 'cin', 'udyam_no', 'directors', 'office_address', 'works_address', 'state', 'state_code', 'phone', 'whatsapp', 'email', 'bank_name', 'bank_account', 'bank_ifsc', 'quote_terms', 'whatsapp_auto_reply', 'short_name', 'invoice_prefix', 'consulting_sac'] as const;
 type Key = (typeof KEYS)[number];
 type Form = Record<Key, string>;
 
@@ -61,12 +61,15 @@ function CompanyForm({ data, limit: savedLimit }: { data: CompanySettings; limit
     if (overhead.trim() !== '' && !(Number(overhead) >= 0)) return setMsg('Other cost per metre must be zero or more.');
     const prefix = f.invoice_prefix.trim().toUpperCase();
     if (prefix && !/^[A-Z0-9]{1,8}$/.test(prefix)) return setMsg('Invoice prefix: up to 8 capital letters or numbers, like APT.');
+    const sac = f.consulting_sac.trim();
+    if (!/^\d{4,8}$/.test(sac)) return setMsg('SAC code for consulting: 4 to 8 digits, like 998331.');
     if (isMain && !(Number(limit) >= 0 && limit.trim() !== '')) return setMsg('Enter the order limit in rupees, like 500000.');
     try {
       await save.mutateAsync({
         ...Object.fromEntries(KEYS.map((k) => [k, blankToNull(f[k])])),
         name: f.name.trim(),
         invoice_prefix: prefix || null,
+        consulting_sac: sac,
         ...(isMain ? { overhead_per_m: overhead.trim() === '' ? 0 : Number(overhead), small_order_limit: Number(limit) } : { whatsapp_auto_reply: null }),
         gstin: gstin || null,
         // GSTIN starts with the state code.
@@ -88,6 +91,7 @@ function CompanyForm({ data, limit: savedLimit }: { data: CompanySettings; limit
           <View style={{ flex: 1 }}><Field label="Short name" value={f.short_name} onChangeText={set('short_name')} editable={e} autoCapitalize="words" hint="On the Bill from switch" /></View>
           <View style={{ flex: 1 }}><Field label="Invoice prefix" value={f.invoice_prefix} onChangeText={set('invoice_prefix')} editable={e} autoCapitalize="characters" hint={`Numbers look like ${(f.invoice_prefix.trim().toUpperCase() || 'INV')}/26-27/0001`} /></View>
         </View>
+        <Field label="SAC code for consulting invoices" value={f.consulting_sac} onChangeText={set('consulting_sac')} editable={e} keyboard="numeric" hint="Filled in on every new consulting invoice. 998331 is engineering advisory services; use the code your CA confirms." />
         <Field label="Legal name" value={f.name} onChangeText={set('name')} editable={e} autoCapitalize="words" hint="Printed on invoices, quotes and letters" />
         <Field label="Brand name" value={f.brand_name} onChangeText={set('brand_name')} editable={e} autoCapitalize="words" hint="Short name used in messages, posts and screens" />
         <Field label="GSTIN" value={f.gstin} onChangeText={set('gstin')} editable={e} autoCapitalize="characters" />

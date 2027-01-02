@@ -12,7 +12,7 @@ import { useIssueServiceInvoice, type ServiceLine } from '@/lib/money-queries';
 import { billingCompany, blankToNull, companyLabel, useCompanies, useParties } from '@/lib/queries';
 
 type Draft = { description: string; sac: string; qty: string; unit: string; rate: string; gst: string };
-const blank = (): Draft => ({ description: 'Consulting services', sac: '', qty: '1', unit: 'job', rate: '', gst: '18' });
+const blank = (sac = ''): Draft => ({ description: 'Consulting services', sac, qty: '1', unit: 'job', rate: '', gst: '18' });
 
 /** Consulting or other service invoice, billed by default from A P Technologies (Mangaon). */
 export default function ServiceInvoiceScreen() {
@@ -37,8 +37,10 @@ export default function ServiceInvoiceScreen() {
   const party = parties.find((p) => p.id === partyId) ?? null;
   const detected = party ? detectInterstate(company, party) : null;
   const interstate = inter ? inter === 'inter' : detected === true;
+  // Lines start with the business's consulting SAC until someone types their own.
+  const shown = lines.map((l) => (l.sac.trim() === '' ? { ...l, sac: company.consulting_sac } : l));
 
-  const parsed: ServiceLine[] = lines.map((l) => ({ description: l.description, sac: l.sac, qty: Number(l.qty), unit: l.unit, rate: Number(l.rate), gst_percent: Number(l.gst) }));
+  const parsed: ServiceLine[] = shown.map((l) => ({ description: l.description, sac: l.sac, qty: Number(l.qty), unit: l.unit, rate: Number(l.rate), gst_percent: Number(l.gst) }));
   const valid = parsed.every((l) => l.description.trim() && l.qty > 0 && l.rate >= 0 && l.gst_percent >= 0 && l.gst_percent <= 28);
   const calc = valid ? computeInvoice(parsed.map((l) => ({ product_id: null, description: l.description, hsn_code: l.sac, metres: l.qty, kg_per_m: 1, rate_per_kg: l.rate, gst_percent: l.gst_percent })), interstate) : null;
 
@@ -77,7 +79,7 @@ export default function ServiceInvoiceScreen() {
       {party && !party.gstin ? <Body size={13} style={{ color: c.attentionText }}>No GSTIN on this customer. The invoice will say unregistered.</Body> : null}
 
       <Label style={{ marginLeft: Spacing.one }}>Lines</Label>
-      {lines.map((l, i) => (
+      {shown.map((l, i) => (
         <Card key={i} style={{ gap: Spacing.three }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Body weight="semibold" style={{ flex: 1 }}>Line {i + 1}</Body>
@@ -89,7 +91,7 @@ export default function ServiceInvoiceScreen() {
           </View>
           <Field label="Description" value={l.description} onChangeText={set(i, 'description')} placeholder="Design consulting for compound wall" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Field label="SAC code" value={l.sac} onChangeText={set(i, 'sac')} keyboard="numeric" hint="Your CA confirms it" /></View>
+            <View style={{ flex: 1 }}><Field label="SAC code" value={l.sac} onChangeText={set(i, 'sac')} keyboard="numeric" hint={l.sac === company.consulting_sac ? 'Your default, from Company details' : 'Changed for this line'} /></View>
             <View style={{ width: 84 }}><Field label="GST %" value={l.gst} onChangeText={set(i, 'gst')} keyboard="decimal-pad" /></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -99,7 +101,7 @@ export default function ServiceInvoiceScreen() {
           </View>
         </Card>
       ))}
-      <Button label="Add a line" variant="secondary" onPress={() => setLines((ls) => [...ls, { ...blank(), sac: ls[ls.length - 1]?.sac ?? '' }])} />
+      <Button label="Add a line" variant="secondary" onPress={() => setLines((ls) => [...ls, blank(ls[ls.length - 1]?.sac || company.consulting_sac)])} />
 
       {party ? (
         <Segmented
