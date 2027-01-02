@@ -51,7 +51,7 @@ export function usePurchaseOrder(id: string | undefined) {
 export function useCreatePurchaseOrder() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (a: { supplierId: string; companyId: CompanyId; expectedDate: string | null; notes: string | null; items: { material_id: string; qty: number; rate: number; gst_percent: number }[] }) => {
+    mutationFn: async (a: { supplierId: string; companyId: CompanyId; expectedDate: string | null; notes: string | null; items: { material_id?: string | null; product_id?: string | null; qty: number; rate: number; gst_percent: number }[] }) => {
       if (a.items.length === 0) throw new Error('Add at least one item.');
       const po = unwrap(await supabase.from('purchase_orders').insert({ supplier_id: a.supplierId, company_id: a.companyId, expected_date: a.expectedDate, notes: a.notes }).select().single());
       try {

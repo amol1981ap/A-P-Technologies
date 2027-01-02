@@ -43,6 +43,8 @@ export type CompanySettings = {
   state: string | null;
   state_code: string | null;
   overhead_per_m: number;
+  /** Most kg of finished bars one purchase order may buy from outside; null means this business does not buy bars. */
+  bar_purchase_limit_kg: number | null;
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
@@ -442,7 +444,9 @@ export type PurchaseOrder = {
   created_at: string;
   updated_at: string;
 };
-export type PurchaseOrderItem = { id: string; po_id: string; material_id: string; qty: number; rate: number; gst_percent: number };
+/** A purchase line is raw material (material_id) or a finished bar (product_id, qty in kg, metres worked out by the database). */
+export type PurchaseOrderItem = { id: string; po_id: string; material_id: string | null; product_id: string | null; metres: number | null; qty: number; rate: number; gst_percent: number };
+export type BarReceipt = { id: string; po_id: string; company_id: CompanyId; product_id: string; metres: number; kg: number; received_on: string; created_at: string };
 export type MaterialCost = { material_id: string | null; qty_received: number | null; avg_rate: number | null };
 export type BatchTest = { id: string; batch_no: string; tested_on: string; lab: string | null; report_no: string | null; notes: string | null; created_by: string | null; created_at: string };
 export type BatchTestValue = { id: string; test_id: string; property: string; value: string; unit: string | null; requirement: string | null; sort: number };
@@ -1214,7 +1218,8 @@ export type Database = {
       invoice_items: Table<InvoiceItem, Omit<InvoiceItem, 'id' | 'line_kind' | 'unit'> & Partial<Pick<InvoiceItem, 'line_kind' | 'unit'>>>;
       payments: Table<Payment, Pick<Payment, 'party_id' | 'amount'> & Partial<Pick<Payment, 'invoice_id' | 'received_on' | 'mode' | 'reference'>>>;
       purchase_orders: Table<PurchaseOrder, Pick<PurchaseOrder, 'supplier_id'> & Partial<Omit<PurchaseOrder, 'id' | 'number' | 'supplier_id' | 'created_at' | 'updated_at' | 'created_by'>>>;
-      purchase_order_items: Table<PurchaseOrderItem, Omit<PurchaseOrderItem, 'id'>>;
+      purchase_order_items: Table<PurchaseOrderItem, Omit<PurchaseOrderItem, 'id' | 'metres' | 'material_id' | 'product_id'> & { material_id?: string | null; product_id?: string | null }>;
+      bar_receipts: Table<BarReceipt, never>;
       batch_tests: Table<BatchTest, Pick<BatchTest, 'batch_no'> & Partial<Omit<BatchTest, 'id' | 'batch_no' | 'created_at' | 'created_by'>>>;
       batch_test_values: Table<BatchTestValue, Omit<BatchTestValue, 'id'>>;
       tasks: Table<Task, Pick<Task, 'title' | 'assigned_to'> & Partial<Omit<Task, 'id' | 'title' | 'assigned_to' | 'created_at' | 'updated_at' | 'created_by'>>>;

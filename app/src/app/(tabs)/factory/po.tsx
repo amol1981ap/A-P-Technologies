@@ -10,17 +10,18 @@ import type { CompanySettings } from '@/lib/database.types';
 import { detectInterstate } from '@/lib/gst';
 import { useRawStock } from '@/lib/ops-queries';
 import { PO_STATUS_LABEL, useReceivePurchaseOrder, useUpdatePurchaseOrder, usePurchaseOrder, type PoRow } from '@/lib/purchasing-queries';
-import { billingCompany, blankToNull, companyLabel, useCompanies } from '@/lib/queries';
+import { billingCompany, blankToNull, companyLabel, productName, useCompanies, useProducts } from '@/lib/queries';
 
 export default function PoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const po = usePurchaseOrder(id);
   const companies = useCompanies();
   const raw = useRawStock();
+  const products = useProducts(false);
   const company = billingCompany(companies.data, po.data?.po.company_id);
   if (po.error) return <ErrorText>{po.error.message}</ErrorText>;
   if (!po.data || !company || !raw.data) return <Loading />;
-  return <PoView key={`${po.data.po.updated_at}`} row={po.data} company={company} names={new Map(raw.data.map((r) => [r.id, `${r.name} (${r.unit})`]))} />;
+  return <PoView key={`${po.data.po.updated_at}`} row={po.data} company={company} names={new Map([...raw.data.map((r) => [r.id, `${r.name} (${r.unit})`] as const), ...(products.data ?? []).map((p) => [p.id, `${productName(p)} bars (kg)`] as const)])} />;
 }
 
 function PoView({ row: r, company, names }: { row: PoRow; company: CompanySettings; names: Map<string, string> }) {
@@ -77,10 +78,10 @@ function PoView({ row: r, company, names }: { row: PoRow; company: CompanySettin
         {r.items.map((i) => (
           <View key={i.id} style={{ gap: 2 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-              <Body weight="medium" style={{ flex: 1 }}>{names.get(i.material_id) ?? 'Material'}</Body>
+              <Body weight="medium" style={{ flex: 1 }}>{names.get((i.material_id ?? i.product_id)!) ?? 'Item'}</Body>
               <Body weight="medium">{formatInr(round2(i.qty * i.rate))}</Body>
             </View>
-            <Body muted size={12}>{formatNum(i.qty, 2)} × {formatInr(i.rate)} · GST {i.gst_percent}%</Body>
+            <Body muted size={12}>{formatNum(i.qty, 2)} × {formatInr(i.rate)} · GST {i.gst_percent}%{i.metres != null ? ` · about ${formatNum(i.metres)} m` : ''}</Body>
           </View>
         ))}
         <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10, gap: 4 }}>
